@@ -1,0 +1,21 @@
+# Godot 4
+.godot/
+*.import
+export_presets.cfg
+export/
+
+# .NET / C#
+bin/
+obj/
+*.user
+.vs/
+mono_crash.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# VS Code (keep shared settings)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
