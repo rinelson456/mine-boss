@@ -70,6 +70,10 @@ public static class DeterminismCheck
         report.AppendLine($"  water conservation error: {accounted} mm (must be 0)");
         if (accounted != 0) throw new InvalidOperationException("Water was created or destroyed.");
 
+        bool groundInSync = sim.WaterGroundInSync();
+        report.AppendLine($"  water ground cache matches terrain: {(groundInSync ? "yes" : "NO")}");
+        if (!groundInSync) throw new InvalidOperationException("Water ground cache is stale.");
+
         return (sim.StateHash(), report.ToString());
     }
 

@@ -23,7 +23,7 @@ public sealed class Simulation
         var sources = new List<int>();
         for (int dz = -TerrainGenerator.ChannelHalfWidth; dz <= TerrainGenerator.ChannelHalfWidth; dz++)
             sources.Add((creekZ + dz) * size);
-        return new Simulation(terrain, new WaterSystem(size, size, sources));
+        return new Simulation(terrain, new WaterSystem(terrain, sources));
     }
 
     public IReadOnlyTerrain Terrain => _state.Terrain;
@@ -49,7 +49,10 @@ public sealed class Simulation
         while (_pending.TryDequeue(out var command))
         {
             var rect = command.Apply(_state);
-            if (!rect.IsEmpty) _changed.Add(rect);
+            if (rect.IsEmpty) continue;
+            _changed.Add(rect);
+            // The single place terrain changes reach water, so its ground cache never goes stale.
+            _state.Water.RefreshGround(_state.Terrain, rect);
         }
         return _changed;
     }
@@ -57,9 +60,12 @@ public sealed class Simulation
     public void RunWaterAndAdvance()
     {
         for (int i = 0; i < _state.WaterStepsPerTick; i++)
-            _state.Water.Step(_state.Terrain);
+            _state.Water.Step();
         Tick++;
     }
+
+    /// Determinism check guard: the water's ground cache must match the terrain.
+    public bool WaterGroundInSync() => _state.Water.GroundMatches(_state.Terrain);
 
     public ulong StateHash()
     {

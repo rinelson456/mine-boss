@@ -41,15 +41,40 @@ public sealed class WaterSystem : IReadOnlyWater
     private readonly int[] _sourceCells;
     private long _addedMm, _drainedMm;
 
-    public WaterSystem(int width, int depth, IReadOnlyList<int> sourceCells)
+    // Ground height per cell in mm. Reading it from the terrain sums every layer of the column,
+    // and doing that for all cells on every step was a large share of the water tick. It is
+    // derived state: kept in step with the terrain via RefreshGround and left out of the hash.
+    private readonly int[] _groundMm;
+
+    public WaterSystem(IReadOnlyTerrain terrain, IReadOnlyList<int> sourceCells)
     {
-        _width = width;
-        _depth = depth;
-        _depthMm = new int[width * depth];
-        _flowMm = new int[width * depth * Pipes];
-        _headMm = new int[width * depth];
+        _width = terrain.Width;
+        _depth = terrain.Depth;
+        _depthMm = new int[_width * _depth];
+        _flowMm = new int[_width * _depth * Pipes];
+        _headMm = new int[_width * _depth];
+        _groundMm = new int[_width * _depth];
         _sourceCells = new int[sourceCells.Count];
         for (int i = 0; i < _sourceCells.Length; i++) _sourceCells[i] = sourceCells[i];
+        RefreshGround(terrain, new CellRect(0, 0, _width - 1, _depth - 1));
+    }
+
+    /// Re-reads ground height for the cells in rect. Must be called for every terrain change,
+    /// before the next Step, or water will flow over ground that is no longer there.
+    public void RefreshGround(IReadOnlyTerrain terrain, CellRect rect)
+    {
+        for (int z = rect.MinZ; z <= rect.MaxZ; z++)
+        for (int x = rect.MinX; x <= rect.MaxX; x++)
+            _groundMm[z * _width + x] = terrain.SurfaceHeightCm(x, z) * 10;
+    }
+
+    /// For the determinism check: true if the cache matches the terrain everywhere.
+    public bool GroundMatches(IReadOnlyTerrain terrain)
+    {
+        for (int z = 0; z < _depth; z++)
+        for (int x = 0; x < _width; x++)
+            if (_groundMm[z * _width + x] != terrain.SurfaceHeightCm(x, z) * 10) return false;
+        return true;
     }
 
     public int DepthMm(int x, int z) => _depthMm[z * _width + x];
@@ -66,19 +91,16 @@ public sealed class WaterSystem : IReadOnlyWater
         }
     }
 
-    public void Step(IReadOnlyTerrain terrain)
+    public void Step()
     {
         foreach (int cell in _sourceCells)
             _depthMm[cell] += WaterTuning.SourceInflowMmPerStep;
         _addedMm += (long)WaterTuning.SourceInflowMmPerStep * _sourceCells.Length;
 
-        // Heads are read from the terrain every step, so a dig changes flow on the very next step.
-        for (int z = 0; z < _depth; z++)
-        for (int x = 0; x < _width; x++)
-        {
-            int cell = z * _width + x;
-            _headMm[cell] = terrain.SurfaceHeightCm(x, z) * 10 + _depthMm[cell];
-        }
+        // Digs refresh the ground cache before the tick's water steps, so a dig still changes
+        // flow on the very next step.
+        for (int cell = 0; cell < _headMm.Length; cell++)
+            _headMm[cell] = _groundMm[cell] + _depthMm[cell];
 
         // Pass 1: new pipe flows from the current state only, so cell order cannot matter.
         for (int z = 0; z < _depth; z++)
