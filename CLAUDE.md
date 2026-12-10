@@ -9,7 +9,8 @@ the Mine Boss Project Tracker sheet. Reference requirement IDs in commit message
 
 ## Current phase
 
-Milestone 1: tech spike. Goal: choose the engine and prove deformable layered terrain plus basic water flow.
+Milestone 1: tech spike. Engine: decided, Godot 4 (C#), 2026-12-10 (see ARC-01).
+Remaining goal: prove deformable layered terrain plus basic water flow.
 Spike code lives in `spikes/` and is throwaway. Do not build production systems in `spikes/`.
 
 ## Architecture rules (do not break these)

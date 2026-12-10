@@ -1,5 +1,7 @@
 # Mine Boss — Software Requirements Outline
 
+**Master copy (since 2026-12-10):** this file is the source of truth for the spec. The Word document it was converted from is no longer updated.
+
 Dec 3, 2026 · @Riley
 
 ## Overview
@@ -28,7 +30,7 @@ Mine Boss is a serious, historically grounded mining management sim: the player 
 
 The simulation runs as a deterministic, fixed-tick core that never depends on rendering. Content is defined in data files, so new eras, tools and maps are added without code changes.
 
--   **ARC-01 (V1):** Engine: Godot 4 (C\#) or Unity, decided by a one-week spike on deformable terrain and 3D water rendering. Default lean: Godot, for cost and licensing.
+-   **ARC-01 (V1):** Engine: Godot 4 (C\#), decided 2026-12-10 by the milestone 1 spike on deformable terrain and water. Unity was the alternative.
 
 -   **ARC-02 (V1):** The simulation runs on a fixed tick (for example 10 ticks per game-second at 1x) and is fully separated from rendering. The view layer reads simulation state and never writes to it.
 
@@ -424,7 +426,7 @@ Build in this order: each milestone ends with something playable that tests one 
 
 **Open decisions**
 
--   [ ] Engine: Godot 4 (C\#) or Unity, decided by the milestone 1 spike.
+-   [x] Engine: Godot 4 (C\#), decided 2026-12-10 by the milestone 1 spike (ARC-01).
 
 -   [ ] View: full 3D terrain or a 2D/2.5D grid.
 
