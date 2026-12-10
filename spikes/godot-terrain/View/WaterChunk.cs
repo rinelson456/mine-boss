@@ -24,6 +24,28 @@ public partial class WaterChunk : MeshInstance3D
     private float[] _drawnMm = null!; // depths as last drawn, to catch slow drift
     private readonly ArrayMesh _mesh = new();
 
+    // Scratch and mesh buffers, allocated once in Setup: active chunks rebuild every frame,
+    // and fresh arrays each time kept the garbage collector busy.
+    private float[] _depth = null!, _ground = null!; // padded by Pad on every side
+    private float[] _surface = null!;                // padded by 1, for normals
+    private Vector3[] _vertices = null!, _normals = null!;
+    private Color[] _colors = null!;
+    private bool[] _wet = null!;
+    private int[] _indices = null!;                  // fixed size; unused tail is degenerate triangles
+    private readonly Godot.Collections.Array _arrays = new();
+    // Passed explicitly: left out, Godot's C# binding allocates a new (finalizable) Array and
+    // Dictionary on every call, and those made each garbage collection far more expensive.
+    private static readonly Godot.Collections.Array<Godot.Collections.Array> NoBlendShapes = new();
+    private static readonly Godot.Collections.Dictionary NoLods = new();
+
+    // A Variant holding packed-array data carries a finalizable disposer. Left to the GC, a few
+    // dozen of those per frame made each collection pause 10-26 ms; disposing right away
+    // frees the native copy now and skips finalization. The Godot array keeps its own copy.
+    private void SetArray(Mesh.ArrayType slot, Variant value)
+    {
+        using (value) _arrays[(int)slot] = value;
+    }
+
     private int Nx => _x1 - _x0 + 1;
     private int Nz => _z1 - _z0 + 1;
 
@@ -32,7 +54,17 @@ public partial class WaterChunk : MeshInstance3D
         _terrain = terrain;
         _source = source;
         (_x0, _z0, _x1, _z1) = (x0, z0, x1, z1);
-        _drawnMm = new float[Nx * Nz];
+        int nx = Nx, nz = Nz;
+        _drawnMm = new float[nx * nz];
+        _depth = new float[(nx + 2 * Pad) * (nz + 2 * Pad)];
+        _ground = new float[(nx + 2 * Pad) * (nz + 2 * Pad)];
+        _surface = new float[(nx + 2) * (nz + 2)];
+        _vertices = new Vector3[nx * nz];
+        _normals = new Vector3[nx * nz];
+        _colors = new Color[nx * nz];
+        _wet = new bool[nx * nz];
+        _indices = new int[(nx - 1) * (nz - 1) * 6];
+        _arrays.Resize((int)Mesh.ArrayType.Max);
         Mesh = _mesh;
         MaterialOverride = material;
         CastShadow = ShadowCastingSetting.Off;
@@ -69,8 +101,8 @@ public partial class WaterChunk : MeshInstance3D
 
         // Sample depth and ground once over the padded area; everything below reads these.
         int pw = nx + 2 * Pad, ph = nz + 2 * Pad;
-        var depth = new float[pw * ph];
-        var ground = new float[pw * ph];
+        var depth = _depth;
+        var ground = _ground;
         for (int z = 0; z < ph; z++)
         for (int x = 0; x < pw; x++)
         {
@@ -82,15 +114,15 @@ public partial class WaterChunk : MeshInstance3D
 
         // Smoothed surface height for the chunk plus a 1-cell ring (for normals).
         int sw = nx + 2, sh = nz + 2;
-        var surface = new float[sw * sh];
+        var surface = _surface;
         for (int z = 0; z < sh; z++)
         for (int x = 0; x < sw; x++)
             surface[z * sw + x] = SmoothedSurfaceM(depth, ground, pw, x + 1, z + 1);
 
-        var vertices = new Vector3[nx * nz];
-        var normals = new Vector3[nx * nz];
-        var colors = new Color[nx * nz];
-        var wet = new bool[nx * nz];
+        var vertices = _vertices;
+        var normals = _normals;
+        var colors = _colors;
+        var wet = _wet;
         for (int z = 0; z < nz; z++)
         for (int x = 0; x < nx; x++)
         {
@@ -110,26 +142,28 @@ public partial class WaterChunk : MeshInstance3D
             colors[i] = new Color(WaterColor.R, WaterColor.G, WaterColor.B, fade * (0.35f + 0.45f * deep));
         }
 
-        var indices = new List<int>();
+        var indices = _indices;
+        int k = 0;
         for (int z = 0; z < nz - 1; z++)
         for (int x = 0; x < nx - 1; x++)
         {
             int a = z * nx + x, b = a + 1, c = a + nx, d = c + 1;
             if (!(wet[a] || wet[b] || wet[c] || wet[d])) continue;
-            indices.Add(a); indices.Add(b); indices.Add(c);
-            indices.Add(b); indices.Add(d); indices.Add(c);
+            indices[k++] = a; indices[k++] = b; indices[k++] = c;
+            indices[k++] = b; indices[k++] = d; indices[k++] = c;
         }
 
         _mesh.ClearSurfaces();
-        if (indices.Count == 0) return; // dry chunk: no surface at all
+        if (k == 0) return; // dry chunk: no surface at all
 
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = normals;
-        arrays[(int)Mesh.ArrayType.Color] = colors;
-        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        _mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        // Zero-area triangles fill the unused tail so the buffer never has to be resized.
+        System.Array.Clear(indices, k, indices.Length - k);
+
+        SetArray(Mesh.ArrayType.Vertex, Variant.CreateFrom(vertices));
+        SetArray(Mesh.ArrayType.Normal, Variant.CreateFrom(normals));
+        SetArray(Mesh.ArrayType.Color, Variant.CreateFrom(colors));
+        SetArray(Mesh.ArrayType.Index, Variant.CreateFrom(indices));
+        _mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _arrays, NoBlendShapes, NoLods);
     }
 
     // Average water surface of the wet cells in the 3x3 around (px, pz) in padded coordinates.

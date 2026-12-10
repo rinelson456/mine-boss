@@ -21,6 +21,7 @@ public partial class TerrainView : Node3D
     private readonly HashSet<TerrainChunk> _dirty = new();
     private bool _digHeld;
     private double _digRepeatTimer;
+    private Vector2? _mouseOverride;
 
     public Vector2I? Hovered { get; private set; }
     public int LastChunksRebuilt { get; private set; }
@@ -91,21 +92,38 @@ public partial class TerrainView : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (_mouseOverride.HasValue) return; // scripted hold in progress; ignore the real mouse
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
-        {
-            _digHeld = button.Pressed;
-            if (button.Pressed)
-            {
-                UpdateHover();
-                QueueDig();
-                _digRepeatTimer = 0;
-            }
-        }
+            SetDigHeld(button.Pressed);
+    }
+
+    /// --dig-benchmark: hold the dig button at a fixed screen position, through the same
+    /// hover/pick/repeat path as a real mouse.
+    public void BeginScriptedHold(Vector2 screenPosition)
+    {
+        _mouseOverride = screenPosition;
+        SetDigHeld(true);
+    }
+
+    public void EndScriptedHold()
+    {
+        SetDigHeld(false);
+        _mouseOverride = null;
+    }
+
+    private void SetDigHeld(bool held)
+    {
+        _digHeld = held;
+        if (!held) return;
+        UpdateHover();
+        QueueDig();
+        _digRepeatTimer = 0;
     }
 
     public override void _Process(double delta)
     {
-        UpdateHover();
+        using (FrameProfiler.Measure(ProfileSection.Picking))
+            UpdateHover();
 
         if (_digHeld)
         {
@@ -126,7 +144,7 @@ public partial class TerrainView : Node3D
 
     private void UpdateHover()
     {
-        Hovered = PickCell(GetViewport().GetMousePosition());
+        Hovered = PickCell(_mouseOverride ?? GetViewport().GetMousePosition());
         _cursor.Visible = Hovered.HasValue;
         if (Hovered is { } c)
             _cursor.Position = new Vector3(c.X * TerrainChunk.CellSizeM,

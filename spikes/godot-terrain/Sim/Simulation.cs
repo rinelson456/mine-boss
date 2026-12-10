@@ -36,18 +36,29 @@ public sealed class Simulation
     /// Advances one tick and returns the terrain regions that changed. The list is reused next tick.
     public IReadOnlyList<CellRect> Step()
     {
+        var changed = ApplyCommands();
+        RunWaterAndAdvance();
+        return changed;
+    }
+
+    // Step() split into its two phases so the view can time each one without the sim reading
+    // a clock. Callers must call both, in this order, once per tick.
+    public IReadOnlyList<CellRect> ApplyCommands()
+    {
         _changed.Clear();
         while (_pending.TryDequeue(out var command))
         {
             var rect = command.Apply(_state);
             if (!rect.IsEmpty) _changed.Add(rect);
         }
+        return _changed;
+    }
 
+    public void RunWaterAndAdvance()
+    {
         for (int i = 0; i < _state.WaterStepsPerTick; i++)
             _state.Water.Step(_state.Terrain);
-
         Tick++;
-        return _changed;
     }
 
     public ulong StateHash()
