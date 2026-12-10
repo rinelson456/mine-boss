@@ -102,7 +102,7 @@ public partial class Main : Node3D
 
         using (FrameProfiler.Measure(ProfileSection.Hud))
             _hud.Refresh(_sim, _terrainView.Hovered, _terrainView.LastChunksRebuilt,
-                _waterView.ActiveChunks, _terrainView.ChunkTotal);
+                _waterView.ActiveChunks, _terrainView.ChunkTotal, _terrainView.StrataColoring);
     }
 
     // --dig-benchmark: water at 4x; 3 s warm-up, 3 s idle measurement, 8 s holding dig on a

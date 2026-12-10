@@ -16,4 +16,13 @@ public static class LayerColors
     };
 
     public static Color For(Layer layer) => Colors[(int)layer];
+
+    /// Shader uniform form, in Layer order (topsoil ... bedrock).
+    public static Vector4[] AllAsVectors()
+    {
+        var result = new Vector4[Colors.Length];
+        for (int i = 0; i < Colors.Length; i++)
+            result[i] = new Vector4(Colors[i].R, Colors[i].G, Colors[i].B, 1f);
+        return result;
+    }
 }

@@ -69,7 +69,8 @@ public partial class TerrainHud : CanvasLayer
         GetViewport().SetInputAsHandled();
     }
 
-    public void Refresh(Simulation sim, Vector2I? hovered, int terrainChunksRebuilt, int waterChunksAnimating, int chunkTotal)
+    public void Refresh(Simulation sim, Vector2I? hovered, int terrainChunksRebuilt, int waterChunksAnimating, int chunkTotal,
+        bool strataColoring)
     {
         var terrain = sim.Terrain;
         var water = sim.Water;
@@ -82,6 +83,7 @@ public partial class TerrainHud : CanvasLayer
         _text.Clear();
         Line("LMB dig (hold to repeat)  RMB-drag rotate  MMB-drag/WASD pan  Wheel zoom");
         Line("Water speed: Space pause/resume, 1 / 2 / 4");
+        Line($"Colour (C): {(strataColoring ? "layer at each point's depth" : "exposed layer per cell")}");
         Line($"Tick {sim.Tick}   Chunks rebuilt: terrain {terrainChunksRebuilt}/{chunkTotal} (last dig), " +
              $"water animating {waterChunksAnimating}/{chunkTotal}");
         Line($"Water on map {water.TotalMm / 1000.0,8:0.0} m³   in {water.AddedMm / 1000.0:0} m³   " +

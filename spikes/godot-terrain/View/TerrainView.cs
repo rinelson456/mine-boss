@@ -23,9 +23,42 @@ public partial class TerrainView : Node3D
     private double _digRepeatTimer;
     private Vector2? _mouseOverride;
 
+    private ShaderMaterial _material = null!;
+
     public Vector2I? Hovered { get; private set; }
     public int LastChunksRebuilt { get; private set; }
     public int ChunkTotal => _chunks.Length;
+
+    /// True: colour by the layer at each point's depth. False: the exposed layer per cell. Key C toggles.
+    public bool StrataColoring { get; private set; } = true;
+
+    public void SetStrataColoring(bool on)
+    {
+        StrataColoring = on;
+        _material.SetShaderParameter("strata_mode", on);
+    }
+
+    // Must run before any dig: it records each cell's ORIGINAL layer tops, which stay valid
+    // afterwards because digging only removes material from the top of a column.
+    private static ImageTexture BuildLayerTopsTexture(IReadOnlyTerrain terrain)
+    {
+        var image = Image.CreateEmpty(terrain.Width, terrain.Depth, false, Image.Format.Rgbaf);
+        for (int z = 0; z < terrain.Depth; z++)
+        for (int x = 0; x < terrain.Width; x++)
+        {
+            int topsoil = terrain.ThicknessCm(x, z, Layer.Topsoil);
+            int overburden = terrain.ThicknessCm(x, z, Layer.Overburden);
+            int gravel = terrain.ThicknessCm(x, z, Layer.Gravel);
+            int pay = terrain.ThicknessCm(x, z, Layer.PayStreak);
+            int bedrockTop = terrain.SurfaceHeightCm(x, z) - topsoil - overburden - gravel - pay;
+            image.SetPixel(x, z, new Color(
+                bedrockTop / 100f,
+                (bedrockTop + pay) / 100f,
+                (bedrockTop + pay + gravel) / 100f,
+                (bedrockTop + pay + gravel + overburden) / 100f));
+        }
+        return ImageTexture.CreateFromImage(image);
+    }
 
     public void Setup(Simulation sim, Camera3D camera)
     {
@@ -33,14 +66,13 @@ public partial class TerrainView : Node3D
         _terrain = sim.Terrain;
         _camera = camera;
 
-        var material = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true, // LayerColors are authored as sRGB
-            Roughness = 0.95f,
-            // Spike safety net: terrain stays visible even if winding is ever flipped.
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
+        // The shader disables culling too: a spike safety net in case winding is ever flipped.
+        _material = new ShaderMaterial { Shader = GD.Load<Shader>("res://View/TerrainStrata.gdshader") };
+        _material.SetShaderParameter("layer_tops", BuildLayerTopsTexture(_terrain));
+        _material.SetShaderParameter("cell_size_m", TerrainChunk.CellSizeM);
+        _material.SetShaderParameter("layer_colors", LayerColors.AllAsVectors());
+        _material.SetShaderParameter("strata_mode", StrataColoring);
+        var material = _material;
 
         _chunks = new TerrainChunk[ChunkMath.ChunkCount(_terrain.Width), ChunkMath.ChunkCount(_terrain.Depth)];
         for (int cz = 0; cz < _chunks.GetLength(1); cz++)
@@ -92,6 +124,13 @@ public partial class TerrainView : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.C })
+        {
+            SetStrataColoring(!StrataColoring);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (_mouseOverride.HasValue) return; // scripted hold in progress; ignore the real mouse
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
             SetDigHeld(button.Pressed);

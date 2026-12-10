@@ -94,11 +94,13 @@ public partial class TerrainChunk : MeshInstance3D
         _mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _arrays, NoBlendShapes, NoLods);
     }
 
-    // Slight per-cell brightness jitter so flat areas show the grid scale.
+    // Slight per-cell brightness jitter so flat areas show the grid scale. RGB is the shaded
+    // exposed-layer colour (exposed mode); alpha is the jitter itself, which the strata shader
+    // applies to the colour of the layer it picks.
     private static Color Shade(Color color, int x, int z)
     {
         int hash = (x * 73856093) ^ (z * 19349663);
         float f = 0.94f + (hash & 0xFF) / 255f * 0.12f;
-        return new Color(color.R * f, color.G * f, color.B * f);
+        return new Color(color.R * f, color.G * f, color.B * f, f);
     }
 }
