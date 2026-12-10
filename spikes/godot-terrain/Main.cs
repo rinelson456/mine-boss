@@ -75,8 +75,11 @@ public partial class Main : Node3D
             _waterView.OnTick(changed);
         }
 
+        // Fraction of the way to the next tick, so water moves every frame, not 10 times a second.
+        _waterView.Render((float)(_tickAccumulator / tickSeconds));
+
         _hud.Refresh(_sim, _terrainView.Hovered, _terrainView.LastChunksRebuilt,
-            _waterView.LastChunksRebuilt, _terrainView.ChunkTotal);
+            _waterView.ActiveChunks, _terrainView.ChunkTotal);
     }
 
     private void RunDeterminismCheck()

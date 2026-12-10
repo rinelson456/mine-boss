@@ -4,21 +4,33 @@ using GodotTerrain.Sim;
 
 namespace GodotTerrain.View;
 
-// Draws water as one translucent mesh per chunk and rebuilds only chunks whose water
-// visibly changed, or whose ground was dug (the shoreline depends on ground height).
+// Draws water as one translucent mesh per chunk. The sim only changes at 10 Hz, so the view
+// keeps the last two tick snapshots and interpolates between them every frame. Only chunks
+// whose water is actually moving (or whose ground was dug) are rebuilt, each frame, until they
+// settle; still pools that only flicker by a millimetre are left alone.
 public partial class WaterView : Node3D
 {
-    // Still water wobbles by a mm or so as integer flows settle; ignoring that keeps
-    // settled pools from rebuilding every tick.
-    private const int RedrawThresholdMm = 2;
+    // Integer flows leave still water flipping by 1 mm per step; below this, a chunk counts as still.
+    private const int MotionThresholdMm = 2;
 
+    private IReadOnlyTerrain _terrain = null!;
+    private IReadOnlyWater _water = null!;
+    private int[] _previousMm = null!, _currentMm = null!;
+    private float _alpha = 1f;
     private WaterChunk[,] _chunks = null!;
-    private readonly HashSet<WaterChunk> _dirty = new();
+    private readonly HashSet<WaterChunk> _active = new();
 
-    public int LastChunksRebuilt { get; private set; }
+    public int ActiveChunks => _active.Count;
 
     public void Setup(IReadOnlyTerrain terrain, IReadOnlyWater water)
     {
+        _terrain = terrain;
+        _water = water;
+        _previousMm = new int[terrain.Width * terrain.Depth];
+        _currentMm = new int[terrain.Width * terrain.Depth];
+        Snapshot(_currentMm);
+        Snapshot(_previousMm);
+
         var material = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -34,7 +46,7 @@ public partial class WaterView : Node3D
         {
             var chunk = new WaterChunk();
             AddChild(chunk);
-            chunk.Setup(terrain, water,
+            chunk.Setup(terrain, this,
                 ChunkMath.FirstVertex(cx), ChunkMath.FirstVertex(cz),
                 ChunkMath.LastVertex(cx, terrain.Width), ChunkMath.LastVertex(cz, terrain.Depth),
                 material);
@@ -42,24 +54,54 @@ public partial class WaterView : Node3D
         }
     }
 
-    /// Called once per sim tick, after the terrain view, with the terrain regions that changed.
+    /// Depth as drawn this frame: linear between the last two ticks.
+    public float DepthMm(int x, int z)
+    {
+        int i = z * _terrain.Width + x;
+        return _previousMm[i] + (_currentMm[i] - _previousMm[i]) * _alpha;
+    }
+
+    public int TickDeltaMm(int x, int z)
+    {
+        int i = z * _terrain.Width + x;
+        return _currentMm[i] - _previousMm[i];
+    }
+
+    /// Called once per sim tick with the terrain regions that changed. Decides which chunks
+    /// animate until the next tick.
     public void OnTick(IReadOnlyList<CellRect> terrainChanged)
     {
+        (_previousMm, _currentMm) = (_currentMm, _previousMm);
+        Snapshot(_currentMm);
+
+        _active.Clear();
         foreach (var rect in terrainChanged)
         {
-            var (firstX, lastX) = ChunkMath.ChunksTouching(rect.MinX - 1, rect.MaxX + 1, _chunks.GetLength(0));
-            var (firstZ, lastZ) = ChunkMath.ChunksTouching(rect.MinZ - 1, rect.MaxZ + 1, _chunks.GetLength(1));
+            // Two cells of margin: smoothing reaches one cell, its normals one more.
+            var (firstX, lastX) = ChunkMath.ChunksTouching(rect.MinX - 2, rect.MaxX + 2, _chunks.GetLength(0));
+            var (firstZ, lastZ) = ChunkMath.ChunksTouching(rect.MinZ - 2, rect.MaxZ + 2, _chunks.GetLength(1));
             for (int cz = firstZ; cz <= lastZ; cz++)
             for (int cx = firstX; cx <= lastX; cx++)
-                _dirty.Add(_chunks[cx, cz]);
+                _active.Add(_chunks[cx, cz]);
         }
 
         foreach (var chunk in _chunks)
-            if (!_dirty.Contains(chunk) && chunk.HasVisiblyChanged(RedrawThresholdMm))
-                _dirty.Add(chunk);
+            if (!_active.Contains(chunk) && chunk.NeedsAnimation(MotionThresholdMm))
+                _active.Add(chunk);
+    }
 
-        foreach (var chunk in _dirty) chunk.Rebuild();
-        LastChunksRebuilt = _dirty.Count;
-        _dirty.Clear();
+    /// Called every frame with how far we are between the last tick and the next (0..1).
+    public void Render(float alpha)
+    {
+        _alpha = Mathf.Clamp(alpha, 0f, 1f);
+        foreach (var chunk in _active) chunk.Rebuild();
+    }
+
+    private void Snapshot(int[] into)
+    {
+        int width = _terrain.Width;
+        for (int z = 0; z < _terrain.Depth; z++)
+        for (int x = 0; x < width; x++)
+            into[z * width + x] = _water.DepthMm(x, z);
     }
 }
