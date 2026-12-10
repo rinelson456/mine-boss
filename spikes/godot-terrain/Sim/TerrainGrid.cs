@@ -62,6 +62,13 @@ public sealed class TerrainGrid : IReadOnlyTerrain
 
     public long RemovedCm(Layer layer) => layer == Layer.Bedrock ? 0 : _removedCm[(int)layer];
 
+    public void AppendHash(StateHasher hasher)
+    {
+        hasher.Add(_bedrockTopCm);
+        hasher.Add(_thicknessCm);
+        foreach (long removed in _removedCm) hasher.Add(removed);
+    }
+
     /// Strips up to depthCm from each cell in a disc, top layer first, stopping at bedrock.
     /// Removed material is tallied rather than discarded (TER-03). Returns the cells that changed
     /// so only those parts of the view need rebuilding (TER-05).

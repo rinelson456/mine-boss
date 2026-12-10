@@ -4,29 +4,39 @@ namespace GodotTerrain.Sim;
 
 // Builds a creek valley: rolling benches either side, a meandering creek whose bed exposes
 // gravel, and a pay streak that thickens toward the creek line, as placer gold does.
+// The whole map tilts toward x = max so the creek drains off that edge.
 // Integer-only noise so the same seed always gives the same ground (ARC-03).
 public static class TerrainGenerator
 {
+    public const int ChannelHalfWidth = 2;   // creek bed is 5 cells wide
+    private const int ValleyHalfWidth = 22;
+    private const int CreekDropCm = 300;     // ~2.4% grade over 128 m
+    private const int BedBaseCm = 1000;
+    private const int HillBaseCm = 1200;     // >= BedBaseCm + 200 keeps banks above the bed everywhere
+
     public static TerrainGrid Generate(int width, int depth, ulong seed)
     {
         var grid = new TerrainGrid(width, depth);
         Span<int> loose = stackalloc int[TerrainGrid.LooseLayerCount];
 
-        const int valleyHalfWidth = 22;
         for (int z = 0; z < depth; z++)
         for (int x = 0; x < width; x++)
         {
-            // Creek meanders across the middle 40% of the map.
-            int creekZ = depth * 3 / 10 + Noise(seed ^ 0xC4EE_C4EE, x, 0, 32) * (depth * 4 / 10) / 1000;
-            int distance = Math.Abs(z - creekZ);
-            int closeness = Math.Max(0, valleyHalfWidth - distance) * 1000 / valleyHalfWidth; // 0..1000
-            int valleyCm = (int)(450L * closeness * closeness / 1_000_000);
-            bool inChannel = distance <= 2;
+            int distance = Math.Abs(z - CreekCenterZ(x, depth, seed));
+            int closeness = Math.Max(0, ValleyHalfWidth - distance) * 1000 / ValleyHalfWidth; // 0..1000
+            bool inChannel = distance <= ChannelHalfWidth;
 
-            int surfaceCm = 1200
+            int gradeCm = CreekDropCm * (width - 1 - x) / (width - 1);
+            int bedCm = BedBaseCm + gradeCm;
+            int hillsCm = HillBaseCm + gradeCm
                 + Noise(seed, x, z, 48) * 700 / 1000
-                + Noise(seed + 1, x, z, 12) * 120 / 1000
-                - valleyCm;
+                + Noise(seed + 1, x, z, 12) * 120 / 1000;
+
+            // The bed itself is graded with no noise so water always has a downhill path;
+            // a slight V keeps the thread of the stream in the middle.
+            int surfaceCm = inChannel
+                ? bedCm + distance * 3
+                : hillsCm - (int)((long)(hillsCm - bedCm) * closeness * closeness / 1_000_000);
 
             // The creek has scoured its bed down to gravel.
             loose[(int)Layer.Topsoil] = inChannel ? 0 : 20 + Noise(seed + 2, x, z, 16) * 30 / 1000;
@@ -43,6 +53,11 @@ public static class TerrainGenerator
 
         return grid;
     }
+
+    /// Creek centre line; it meanders across the middle 40% of the map.
+    /// Public so the creek source can be placed on it.
+    public static int CreekCenterZ(int x, int depth, ulong seed) =>
+        depth * 3 / 10 + Noise(seed ^ 0xC4EE_C4EE, x, 0, 32) * (depth * 4 / 10) / 1000;
 
     // Smoothed value noise in 0..1000. Coordinates are non-negative, so plain division is floor.
     private static int Noise(ulong seed, int x, int z, int scale)

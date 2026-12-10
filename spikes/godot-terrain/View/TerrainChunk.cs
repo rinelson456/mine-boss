@@ -19,7 +19,7 @@ public partial class TerrainChunk : MeshInstance3D
         (_x0, _z0, _x1, _z1) = (x0, z0, x1, z1);
         Mesh = _mesh;
         MaterialOverride = material;
-        Name = $"Chunk_{x0 / TerrainView.ChunkSize}_{z0 / TerrainView.ChunkSize}";
+        Name = $"Chunk_{x0 / ChunkMath.ChunkSize}_{z0 / ChunkMath.ChunkSize}";
         Rebuild();
     }
 

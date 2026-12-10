@@ -8,29 +8,25 @@ namespace GodotTerrain.View;
 // Reads sim state through IReadOnlyTerrain only; the sole way it affects the sim is Enqueue.
 public partial class TerrainView : Node3D
 {
-    public const int ChunkSize = 32;
-
     private const int DigRadiusCells = 1;
     private const int DigDepthCm = 50;
     private const double DigRepeatSeconds = 0.25;
 
-    private TerrainSim _sim = null!;
+    private Simulation _sim = null!;
     private IReadOnlyTerrain _terrain = null!;
     private Camera3D _camera = null!;
     private TerrainChunk[,] _chunks = null!;
     private MeshInstance3D _cursor = null!;
-    private TerrainHud _hud = null!;
 
     private readonly HashSet<TerrainChunk> _dirty = new();
-    private Vector2I? _hovered;
     private bool _digHeld;
     private double _digRepeatTimer;
-    private int _lastChunksRebuilt;
 
-    private int ChunksX => _chunks.GetLength(0);
-    private int ChunksZ => _chunks.GetLength(1);
+    public Vector2I? Hovered { get; private set; }
+    public int LastChunksRebuilt { get; private set; }
+    public int ChunkTotal => _chunks.Length;
 
-    public void Setup(TerrainSim sim, Camera3D camera)
+    public void Setup(Simulation sim, Camera3D camera)
     {
         _sim = sim;
         _terrain = sim.Terrain;
@@ -45,18 +41,15 @@ public partial class TerrainView : Node3D
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         };
 
-        int chunksX = (_terrain.Width + ChunkSize - 1) / ChunkSize;
-        int chunksZ = (_terrain.Depth + ChunkSize - 1) / ChunkSize;
-        _chunks = new TerrainChunk[chunksX, chunksZ];
-        for (int cz = 0; cz < chunksZ; cz++)
-        for (int cx = 0; cx < chunksX; cx++)
+        _chunks = new TerrainChunk[ChunkMath.ChunkCount(_terrain.Width), ChunkMath.ChunkCount(_terrain.Depth)];
+        for (int cz = 0; cz < _chunks.GetLength(1); cz++)
+        for (int cx = 0; cx < _chunks.GetLength(0); cx++)
         {
             var chunk = new TerrainChunk();
             AddChild(chunk);
             chunk.Setup(_terrain,
-                cx * ChunkSize, cz * ChunkSize,
-                Mathf.Min(cx * ChunkSize + ChunkSize, _terrain.Width - 1),
-                Mathf.Min(cz * ChunkSize + ChunkSize, _terrain.Depth - 1),
+                ChunkMath.FirstVertex(cx), ChunkMath.FirstVertex(cz),
+                ChunkMath.LastVertex(cx, _terrain.Width), ChunkMath.LastVertex(cz, _terrain.Depth),
                 material);
             _chunks[cx, cz] = chunk;
         }
@@ -74,10 +67,6 @@ public partial class TerrainView : Node3D
             Visible = false,
         };
         AddChild(_cursor);
-
-        _hud = new TerrainHud();
-        AddChild(_hud);
-        _hud.Setup();
     }
 
     /// Called by the tick loop with the regions the sim changed this tick (TER-05).
@@ -88,21 +77,17 @@ public partial class TerrainView : Node3D
         foreach (var rect in changed)
         {
             // Normals read one cell beyond the edit, so neighbours' shading changes too.
-            int minX = Mathf.Max(rect.MinX - 1, 0), maxX = Mathf.Min(rect.MaxX + 1, _terrain.Width - 1);
-            int minZ = Mathf.Max(rect.MinZ - 1, 0), maxZ = Mathf.Min(rect.MaxZ + 1, _terrain.Depth - 1);
-
-            // Chunk i owns vertices [32i, 32i+32], so a vertex on a boundary belongs to two chunks.
-            for (int cz = FirstChunkWith(minZ); cz <= Mathf.Min(maxZ / ChunkSize, ChunksZ - 1); cz++)
-            for (int cx = FirstChunkWith(minX); cx <= Mathf.Min(maxX / ChunkSize, ChunksX - 1); cx++)
+            var (firstX, lastX) = ChunkMath.ChunksTouching(rect.MinX - 1, rect.MaxX + 1, _chunks.GetLength(0));
+            var (firstZ, lastZ) = ChunkMath.ChunksTouching(rect.MinZ - 1, rect.MaxZ + 1, _chunks.GetLength(1));
+            for (int cz = firstZ; cz <= lastZ; cz++)
+            for (int cx = firstX; cx <= lastX; cx++)
                 _dirty.Add(_chunks[cx, cz]);
         }
 
         foreach (var chunk in _dirty) chunk.Rebuild();
-        _lastChunksRebuilt = _dirty.Count;
+        LastChunksRebuilt = _dirty.Count;
         _dirty.Clear();
     }
-
-    private static int FirstChunkWith(int vertex) => Mathf.Max(0, (vertex - 1) / ChunkSize);
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -131,27 +116,25 @@ public partial class TerrainView : Node3D
                 QueueDig();
             }
         }
-
-        _hud.Refresh(_terrain, _hovered, _lastChunksRebuilt, ChunksX * ChunksZ, _sim.Tick);
     }
 
     private void QueueDig()
     {
-        if (_hovered is { } cell)
+        if (Hovered is { } cell)
             _sim.Enqueue(new DigCommand(cell.X, cell.Y, DigRadiusCells, DigDepthCm));
     }
 
     private void UpdateHover()
     {
-        _hovered = PickCell(GetViewport().GetMousePosition());
-        _cursor.Visible = _hovered.HasValue;
-        if (_hovered is { } c)
+        Hovered = PickCell(GetViewport().GetMousePosition());
+        _cursor.Visible = Hovered.HasValue;
+        if (Hovered is { } c)
             _cursor.Position = new Vector3(c.X * TerrainChunk.CellSizeM,
                 _terrain.SurfaceHeightCm(c.X, c.Y) / 100f + 0.2f, c.Y * TerrainChunk.CellSizeM);
     }
 
     // Marches the mouse ray over the height grid instead of using physics colliders,
-    // so digging never has to rebuild collision shapes.
+    // so digging never has to rebuild collision shapes. Picks the ground, not the water.
     private Vector2I? PickCell(Vector2 mouse)
     {
         Vector3 from = _camera.ProjectRayOrigin(mouse);

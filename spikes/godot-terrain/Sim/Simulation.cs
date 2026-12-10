@@ -1,0 +1,62 @@
+using System.Collections.Generic;
+
+namespace GodotTerrain.Sim;
+
+// Fixed-tick driver (ARC-02): commands queued between ticks are applied in arrival
+// order at the start of the next tick, then water runs. Independent of frame rate.
+public sealed class Simulation
+{
+    public const int TicksPerSecond = 10;
+
+    private readonly SimState _state;
+    private readonly Queue<ISimCommand> _pending = new();
+    private readonly List<CellRect> _changed = new();
+
+    public Simulation(TerrainGrid terrain, WaterSystem water) =>
+        _state = new SimState { Terrain = terrain, Water = water };
+
+    /// The spike map: a creek valley with the creek's water entering at x = 0.
+    public static Simulation CreateCreekValley(int size, ulong seed)
+    {
+        var terrain = TerrainGenerator.Generate(size, size, seed);
+        int creekZ = TerrainGenerator.CreekCenterZ(0, size, seed);
+        var sources = new List<int>();
+        for (int dz = -TerrainGenerator.ChannelHalfWidth; dz <= TerrainGenerator.ChannelHalfWidth; dz++)
+            sources.Add((creekZ + dz) * size);
+        return new Simulation(terrain, new WaterSystem(size, size, sources));
+    }
+
+    public IReadOnlyTerrain Terrain => _state.Terrain;
+    public IReadOnlyWater Water => _state.Water;
+    public int WaterStepsPerTick => _state.WaterStepsPerTick;
+    public long Tick { get; private set; }
+
+    public void Enqueue(ISimCommand command) => _pending.Enqueue(command);
+
+    /// Advances one tick and returns the terrain regions that changed. The list is reused next tick.
+    public IReadOnlyList<CellRect> Step()
+    {
+        _changed.Clear();
+        while (_pending.TryDequeue(out var command))
+        {
+            var rect = command.Apply(_state);
+            if (!rect.IsEmpty) _changed.Add(rect);
+        }
+
+        for (int i = 0; i < _state.WaterStepsPerTick; i++)
+            _state.Water.Step(_state.Terrain);
+
+        Tick++;
+        return _changed;
+    }
+
+    public ulong StateHash()
+    {
+        var hasher = new StateHasher();
+        hasher.Add(Tick);
+        hasher.Add(_state.WaterStepsPerTick);
+        _state.Terrain.AppendHash(hasher);
+        _state.Water.AppendHash(hasher);
+        return hasher.Value;
+    }
+}
