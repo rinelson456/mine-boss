@@ -15,9 +15,10 @@ public sealed class Simulation
     private readonly List<ScheduledCommand> _due = new();
     private bool _stepping;
 
-    public Simulation(ulong seed)
+    public Simulation(ulong seed, GameContent content)
     {
-        World = new SimWorld(seed);
+        ArgumentNullException.ThrowIfNull(content);
+        World = new SimWorld(seed, content);
     }
 
     public SimWorld World { get; }
@@ -80,12 +81,17 @@ public sealed class Simulation
         }
     }
 
-    /// <summary>Hash of the full simulation state: tick, random streams and every system, in order.</summary>
+    /// <summary>
+    /// Hash of the full simulation state: content, tick, random streams, entities and every system, in order.
+    /// Content is included so runs on different content can't produce matching hashes.
+    /// </summary>
     public ulong StateHash()
     {
         var hasher = new StateHasher();
+        World.Content.AppendHash(hasher);
         hasher.Add(World.Tick);
         World.Random.AppendHash(hasher);
+        World.Entities.AppendHash(hasher);
         hasher.Add(World.Systems.Count);
         foreach (ISimSystem system in World.Systems)
         {

@@ -3,8 +3,8 @@ using MineBoss.Sim;
 namespace MineBoss.Sim.Tests.TestWorld;
 
 /// <summary>
-/// Test-only: each tick, each walker has a small chance of finding gold, more near the map centre.
-/// Reads another system's state and uses its own random stream, like real systems will.
+/// Test-only: each tick, each walker with a pouch has a small chance of finding gold, more near the
+/// map centre. Joins two component stores and uses its own random stream, like real systems will.
 /// </summary>
 public sealed class GoldFindSystem : ISimSystem
 {
@@ -19,26 +19,33 @@ public sealed class GoldFindSystem : ISimSystem
 
     public string Name => "GoldFinds";
 
-    public long TotalGrains { get; private set; }
-
     public void Step(SimWorld world)
     {
-        WalkerSystem walkers = world.System<WalkerSystem>();
-        int centre = walkers.MapSize / 2;
-        for (int i = 0; i < walkers.Count; i++)
+        int centre = world.System<WalkerSystem>().MapSize / 2;
+        foreach (EntityId walker in world.Entities.With<Position, GoldPouch>())
         {
-            (int x, int z) = walkers.Position(i);
-            int distance = Math.Abs(x - centre) + Math.Abs(z - centre);
+            Position position = world.Entities.Get<Position>(walker);
+            int distance = Math.Abs(position.X - centre) + Math.Abs(position.Z - centre);
             int chancePermille = Math.Max(1, 20 - distance / 4);
             if (_random.Chance(chancePermille, 1000))
             {
-                TotalGrains += _random.NextInt(1, 50);
+                world.Entities.Get<GoldPouch>(walker).Grains += _random.NextInt(1, 50);
             }
         }
     }
 
     public void AppendHash(StateHasher hasher)
     {
-        hasher.Add(TotalGrains);
+    }
+
+    public static long TotalGrains(SimWorld world)
+    {
+        long total = 0;
+        foreach (EntityId walker in world.Entities.Store<GoldPouch>())
+        {
+            total += world.Entities.Get<GoldPouch>(walker).Grains;
+        }
+
+        return total;
     }
 }

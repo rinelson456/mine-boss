@@ -9,7 +9,7 @@ public class CommandQueueTests
     public void CommandAppliesAtStartOfNextTickBeforeSystemsRun()
     {
         var events = new List<string>();
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         sim.AddSystem(new ProbeSystem("probe", events));
         sim.Step();
 
@@ -26,7 +26,7 @@ public class CommandQueueTests
     public void SameTickCommandsApplyInArrivalOrder()
     {
         var events = new List<string>();
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         sim.AddSystem(new ProbeSystem("probe", events));
         sim.Enqueue(new SetProbeCommand("probe", 1, events));
         sim.Enqueue(new SetProbeCommand("probe", 2, events));
@@ -41,7 +41,7 @@ public class CommandQueueTests
     public void CommandEnqueuedDuringATickWaitsForTheNextTick()
     {
         var events = new List<string>();
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         var probe = new ProbeSystem("probe", events);
         bool sent = false;
         probe.OnStep = _ =>
@@ -65,7 +65,7 @@ public class CommandQueueTests
     public void RejectedCommandIsLoggedAndChangesNothing()
     {
         var events = new List<string>();
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         var probe = new ProbeSystem("probe", events) { Value = 4 };
         sim.AddSystem(probe);
         ulong before = sim.StateHash();
@@ -80,7 +80,7 @@ public class CommandQueueTests
         Assert.Equal(0, record.Tick);
 
         // Only the tick counter moved.
-        var reference = new Simulation(1);
+        var reference = new Simulation(1, TestContent.Real);
         reference.AddSystem(new ProbeSystem("probe", new List<string>()) { Value = 4 });
         reference.Step();
         Assert.NotEqual(before, sim.StateHash());
@@ -91,11 +91,11 @@ public class CommandQueueTests
     public void LogRecordsTickSequenceAndResult()
     {
         Simulation sim = TestWorlds.Create(1);
-        sim.Enqueue(new SetWalkerTargetCommand(0, 10, 10));
+        sim.Enqueue(new SetWalkerTargetCommand(new EntityId(1), 10, 10));
         sim.Step();
         sim.Step();
-        sim.Enqueue(new SetWalkerTargetCommand(99, 10, 10));
-        sim.Enqueue(new SetWalkerTargetCommand(1, 5, 5));
+        sim.Enqueue(new SetWalkerTargetCommand(new EntityId(99), 10, 10));
+        sim.Enqueue(new SetWalkerTargetCommand(new EntityId(2), 5, 5));
         sim.Step();
 
         Assert.Collection(
@@ -109,7 +109,7 @@ public class CommandQueueTests
     public void QueueKeepsTickThenSequenceOrder()
     {
         var queue = new CommandQueue();
-        var command = new SetWalkerTargetCommand(0, 0, 0);
+        var command = new SetWalkerTargetCommand(new EntityId(1), 0, 0);
         queue.Enqueue(command, 5);
         queue.Enqueue(command, 3);
         queue.Enqueue(command, 5);
@@ -130,6 +130,6 @@ public class CommandQueueTests
     {
         var queue = new CommandQueue();
         Assert.Throws<ArgumentNullException>(() => queue.Enqueue(null!, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => queue.Enqueue(new SetWalkerTargetCommand(0, 0, 0), -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => queue.Enqueue(new SetWalkerTargetCommand(new EntityId(1), 0, 0), -1));
     }
 }

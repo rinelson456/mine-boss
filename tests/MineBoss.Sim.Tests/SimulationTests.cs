@@ -8,7 +8,7 @@ public class SimulationTests
     [Fact]
     public void StepAdvancesTickByOne()
     {
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         Assert.Equal(0, sim.Tick);
         sim.Step();
         sim.Step();
@@ -19,7 +19,7 @@ public class SimulationTests
     public void SystemsRunInTheOrderAdded()
     {
         var events = new List<string>();
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         sim.AddSystem(new ProbeSystem("terrain", events));
         sim.AddSystem(new ProbeSystem("water", events));
         sim.Step();
@@ -30,7 +30,7 @@ public class SimulationTests
     [Fact]
     public void SystemsCannotBeAddedAfterTheFirstTick()
     {
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         sim.Step();
         Assert.Throws<InvalidOperationException>(() => sim.AddSystem(new ProbeSystem("late", new List<string>())));
     }
@@ -38,7 +38,7 @@ public class SimulationTests
     [Fact]
     public void SystemNamesMustBeUnique()
     {
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         sim.AddSystem(new ProbeSystem("water", new List<string>()));
         Assert.Throws<ArgumentException>(() => sim.AddSystem(new ProbeSystem("water", new List<string>())));
     }
@@ -46,7 +46,7 @@ public class SimulationTests
     [Fact]
     public void StepIsNotReentrant()
     {
-        var sim = new Simulation(1);
+        var sim = new Simulation(1, TestContent.Real);
         var probe = new ProbeSystem("probe", new List<string>());
         probe.OnStep = _ => sim.Step();
         sim.AddSystem(probe);

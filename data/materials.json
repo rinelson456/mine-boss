@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "materials": [
+    { "id": "topsoil",    "displayName": "Topsoil",     "colour": "#576633", "hardness": 1,  "densityKgPerM3": 1300 },
+    { "id": "overburden", "displayName": "Overburden",  "colour": "#9E7A52", "hardness": 3,  "densityKgPerM3": 1800 },
+    { "id": "gravel",     "displayName": "Gravel",      "colour": "#807D73", "hardness": 4,  "densityKgPerM3": 1900 },
+    { "id": "pay_streak", "displayName": "Pay streak",  "colour": "#D99E26", "hardness": 5,  "densityKgPerM3": 2000 },
+    { "id": "bedrock",    "displayName": "Bedrock",     "colour": "#3D424D", "hardness": 10, "densityKgPerM3": 2600 }
+  ],
+  "layers": [
+    { "material": "topsoil",    "minThicknessCm": 20, "maxThicknessCm": 50 },
+    { "material": "overburden", "minThicknessCm": 60, "maxThicknessCm": 240 },
+    { "material": "gravel",     "minThicknessCm": 60, "maxThicknessCm": 160 },
+    { "material": "pay_streak", "minThicknessCm": 10, "maxThicknessCm": 100 },
+    { "material": "bedrock" }
+  ]
+}

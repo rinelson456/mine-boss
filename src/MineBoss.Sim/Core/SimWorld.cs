@@ -1,16 +1,18 @@
 namespace MineBoss.Sim;
 
 /// <summary>
-/// Everything the simulation owns: the tick counter, the random streams and the systems.
+/// Everything the simulation owns: the tick counter, the random streams, the entities and the systems,
+/// plus the read-only content they were built from.
 /// Commands and systems receive this; the view only gets read access through the systems' own read-only views.
 /// </summary>
 public sealed class SimWorld
 {
     private readonly List<ISimSystem> _systems = new();
 
-    internal SimWorld(ulong seed)
+    internal SimWorld(ulong seed, GameContent content)
     {
         Random = new RandomStreams(seed);
+        Content = content;
     }
 
     public ulong Seed => Random.WorldSeed;
@@ -19,6 +21,11 @@ public sealed class SimWorld
     public long Tick { get; internal set; }
 
     public RandomStreams Random { get; }
+
+    /// <summary>Content definitions (materials, layers...). Read-only: the same input as the seed.</summary>
+    public GameContent Content { get; }
+
+    public EntityRegistry Entities { get; } = new();
 
     public IReadOnlyList<ISimSystem> Systems => _systems;
 
