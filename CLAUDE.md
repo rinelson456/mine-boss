@@ -9,14 +9,15 @@ the Mine Boss Project Tracker sheet. Reference requirement IDs in commit message
 
 ## Current phase
 
-Milestone 1: tech spike. Engine: decided, Godot 4 (C#), 2026-12-10 (see ARC-01).
-Remaining goal: prove deformable layered terrain plus basic water flow.
+Milestone 2: simulation core. Fixed tick, commands, save/load, debug overlay (ARC-02 to ARC-07, DEV-01).
+Exit test: save, reload, and get identical results.
+Decided in milestone 1: engine Godot 4 (C#) (ARC-01); view is 3D terrain (UI-01).
 Spike code lives in `spikes/` and is throwaway. Do not build production systems in `spikes/`.
 
 ## Architecture rules (do not break these)
 
-1. **Simulation is separate from rendering.** All game state lives in the sim layer (`src/sim/`). The view layer
-   (`src/view/`) only reads sim state. View code never writes to sim state.
+1. **Simulation is separate from rendering.** All game state lives in the sim library (`src/MineBoss.Sim/`, no Godot
+   dependencies). The view layer (the Godot project in `game/`) only reads sim state. View code never writes to sim state.
 2. **Fixed tick, deterministic.** The sim advances in fixed ticks. Same seed + same commands = same result.
    - Use the project's seeded RNG per system. Never use the engine's global random or system time in sim code.
    - No dependence on frame rate, dictionary iteration order or floating-point values that drift between runs.

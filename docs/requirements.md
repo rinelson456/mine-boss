@@ -284,7 +284,7 @@ Because the player acts only through planning tools, the interface must make the
 
 ### Camera and view
 
--   **UI-01 (V1):** 3D camera looking down at an angle over the terrain: pan, rotate, zoom (Cities: Skylines style). Final choice of 3D or 2D depends on the ARC-01 spike.
+-   **UI-01 (V1):** 3D camera looking down at an angle over the terrain: pan, rotate, zoom (Cities: Skylines style). View: 3D terrain, decided 2026-12-10; depth-based strata shading shows layers in pit walls.
 
 -   **UI-02 (V1):** Click any sim, structure or terrain cell to open an info panel.
 
@@ -428,7 +428,7 @@ Build in this order: each milestone ends with something playable that tests one 
 
 -   [x] Engine: Godot 4 (C\#), decided 2026-12-10 by the milestone 1 spike (ARC-01).
 
--   [ ] View: full 3D terrain or a 2D/2.5D grid.
+-   [x] View: 3D terrain, decided 2026-12-10; depth-based strata shading shows layers in pit walls (UI-01).
 
 -   [ ] Water model fidelity: per-cell flow simulation, or channel graph for ditches plus simplified pooling.
 
