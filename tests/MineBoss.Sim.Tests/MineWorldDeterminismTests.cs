@@ -18,7 +18,7 @@ public class MineWorldDeterminismTests
             w => new DigCommand(40, w.Terrain.CreekCenterZ(40) - 4, 1, 400, w.DebugDigger),
             w => new DigCommand(40, w.Terrain.CreekCenterZ(40) - 6, 1, 400, w.DebugDigger),
         },
-        [200] = new Func<MineWorld, ISimCommand>[] { w => new DigCommand(90, 20, 3, DigCommand.MaxDepthCm, w.DebugDigger) },
+        [200] = new Func<MineWorld, ISimCommand>[] { w => new DigCommand(90, 20, 1, DigCommand.MaxDepthCm, w.DebugDigger) },
         // While the pit is still being dug: deepens its open order rather than adding one.
         [210] = new Func<MineWorld, ISimCommand>[] { w => new DigCommand(90, 20, 0, 100, w.DebugDigger) },
         [400] = new Func<MineWorld, ISimCommand>[] { w => new DigCommand(500, 0, 0, 10, w.DebugDigger) },

@@ -16,7 +16,7 @@ public class TerrainWaterContentTests
         Assert.Equal((22, 2), (t.ValleyHalfWidthCells, t.ChannelHalfWidthCells));
         Assert.Equal(new[] { "topsoil", "overburden" }, t.ScouredInChannel.Select(m => m.Id));
         Assert.Same(content.Material("topsoil"), t.ScouredInChannel[0]);
-        Assert.Equal(400, t.DebugDigEffortPerTick);
+        Assert.Equal(45, t.DebugDigEffortPerTick);
 
         Assert.Equal(new WaterSettings(10, 900, 250, 800), content.Water);
     }

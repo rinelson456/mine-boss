@@ -1,161 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using System.Text;
+using System.Linq;
 using Godot;
+using MineBoss.Game.View;
 using MineBoss.Sim;
 
 namespace MineBoss.Game;
 
 /// <summary>
-/// Composition root: loads content, builds the simulation, drives it from the frame clock and shows
-/// its state. There are no game systems yet; this proves the Godot project runs the headless sim
-/// library on real content (ARC-02, ARC-06).
+/// Composition root: loads content, builds the world and the views, and drives the fixed tick from frame
+/// time. The views read the sim through read-only interfaces and the per-tick changed-cells set; the
+/// only way anything here changes the sim is <see cref="Simulation.Enqueue"/>.
 /// </summary>
-public partial class Main : Node
+public partial class Main : Node3D
 {
     // The seed the game starts from until map setup exists. 1849: the year the player arrives.
     private const ulong DefaultSeed = 1849;
 
-    private Simulation? _sim;
-    private MineWorld? _world;
+    // The debug dig tool: what one click orders. Effort per tick comes from terrain.json.
+    private const int DebugDigRadiusCells = 1;
+    private const int DebugDigDepthCm = 50;
+
+    private const string BenchmarkFlag = "--dig-benchmark";
+
+    private MineWorld _world = null!;
     private TickClock _clock = null!;
-    private RichTextLabel _hud = null!;
-    private string _materialLines = "";
-    private readonly StringBuilder _text = new();
+    private TerrainView _terrainView = null!;
+    private WaterView _waterView = null!;
+    private GameHud _hud = null!;
+    private bool _ready;
 
     public override void _Ready()
     {
-        _clock = new TickClock();
-        _hud = new RichTextLabel
-        {
-            // Offsets rather than Position/Size: setting Size first was resetting the position to 0.
-            OffsetLeft = 16,
-            OffsetTop = 16,
-            OffsetRight = 1116,
-            OffsetBottom = 656,
-            BbcodeEnabled = true,
-            ScrollActive = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        _hud.AddThemeFontSizeOverride("normal_font_size", 18);
-        _hud.AddThemeFontOverride("normal_font", new SystemFont { FontNames = new[] { "Consolas", "monospace" } });
-        AddChild(_hud);
-
+        GameContent content;
         try
         {
-            GameContent content = ContentLoader.LoadDirectory(DataDirectory());
-            _materialLines = DescribeMaterials(content);
-            _world = MineWorld.Create(DefaultSeed, content);
-            _sim = _world.Sim;
-            GD.Print($"World created: terrain {_world.GenerationTime.TotalMilliseconds:F0} ms, " +
-                $"water warm-up {_world.WarmUpTime.TotalMilliseconds:F0} ms ({content.Water.WarmupSteps} steps)");
+            content = ContentLoader.LoadDirectory(DataDirectory());
         }
         catch (ContentLoadException ex)
         {
             // Fail fast: never run on half-valid content. Show every error so they can all be fixed at once.
             GD.PushError(ex.Message);
-            _hud.Text = "[color=#ff6b6b]" + Escape(ex.Message) + "[/color]";
+            ShowContentErrors(ex.Message);
+            return;
+        }
+
+        _world = MineWorld.Create(DefaultSeed, content);
+        GD.Print($"World created: terrain {_world.GenerationTime.TotalMilliseconds:F0} ms, " +
+            $"water warm-up {_world.WarmUpTime.TotalMilliseconds:F0} ms ({content.Water.WarmupSteps} steps)");
+        _clock = new TickClock();
+        IReadOnlyTerrain terrain = _world.Terrain;
+        var palette = new LayerPalette(content);
+
+        AddChild(new WorldEnvironment
+        {
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Sky,
+                Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial() },
+                AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            },
+        });
+        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50f, -35f, 0f), ShadowEnabled = true });
+
+        float cellM = terrain.CellSizeCm / 100f;
+        float extentX = (terrain.Width - 1) * cellM;
+        float extentZ = (terrain.Depth - 1) * cellM;
+        var camera = new OrbitCamera();
+        AddChild(camera);
+        camera.Setup(new Vector3(extentX / 2, 10f, extentZ / 2), new Vector3(0, 10f, 0), new Vector3(extentX, 10f, extentZ));
+        camera.MakeCurrent();
+
+        _terrainView = new TerrainView();
+        AddChild(_terrainView);
+        _terrainView.Setup(terrain, palette, camera);
+        _terrainView.DigRequested += cell => _world.Sim.Enqueue(
+            new DigCommand(cell.X, cell.Y, DebugDigRadiusCells, DebugDigDepthCm, _world.DebugDigger));
+
+        _waterView = new WaterView();
+        AddChild(_waterView);
+        _waterView.Setup(terrain, _world.Water);
+
+        _hud = new GameHud();
+        AddChild(_hud);
+        _hud.Setup(terrain, _world.Water, palette, DebugDigRadiusCells, DebugDigDepthCm);
+        // Speed belongs to the clock, not the sim: it changes when ticks happen, never what they do.
+        _hud.SpeedRequested += speed => _clock.Speed = speed;
+
+        _ready = true;
+        if (OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).Contains(BenchmarkFlag))
+        {
+            StartBenchmark();
         }
     }
 
     public override void _Process(double delta)
     {
-        if (_sim is null)
+        if (!_ready)
         {
             return;
         }
 
+        // Main processes before its children, so this closes out the previous frame, including its
+        // picking and rendering.
+        long now = Stopwatch.GetTimestamp();
+        if (_lastFrameStart != 0)
+        {
+            FrameProfiler.EndFrame((now - _lastFrameStart) * 1000.0 / Stopwatch.Frequency);
+        }
+
+        _lastFrameStart = now;
+        if (_benchmark)
+        {
+            AdvanceBenchmark(delta);
+        }
+
+        Simulation sim = _world.Sim;
         int ticks = _clock.Advance(delta);
         for (int i = 0; i < ticks; i++)
         {
-            _sim.Step();
+            using (FrameProfiler.Measure(ProfileSection.SimTick))
+            {
+                sim.Step();
+            }
+
+            // Read after every tick: the next tick starts a new changed-cells set.
+            IReadOnlyList<int> changed = _world.Terrain.ChangedCells;
+            using (FrameProfiler.Measure(ProfileSection.TerrainMesh))
+            {
+                _terrainView.OnTick(changed);
+            }
+
+            using (FrameProfiler.Measure(ProfileSection.WaterTick))
+            {
+                _waterView.OnTick(changed);
+            }
         }
 
-        RefreshHud(_sim);
-    }
-
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        // Game speed belongs to the clock, not the sim: it changes when ticks happen, never what they do.
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        using (FrameProfiler.Measure(ProfileSection.TerrainMesh))
         {
-            return;
+            _terrainView.RebuildDirty();
         }
 
-        switch (key.Keycode)
+        // Fraction of the way to the next tick, so water moves every frame rather than 10 times a second.
+        using (FrameProfiler.Measure(ProfileSection.WaterMesh))
         {
-            case Key.Space:
-                _clock.Speed = _clock.Speed == 0 ? 1 : 0;
-                break;
-            case Key.Key1:
-                _clock.Speed = 1;
-                break;
-            case Key.Key2:
-                _clock.Speed = 2;
-                break;
-            case Key.Key3:
-                _clock.Speed = 3;
-                break;
-            case Key.Key4:
-                _clock.Speed = 4;
-                break;
-            default:
-                return;
+            _waterView.Render((float)_clock.Alpha);
         }
 
-        GetViewport().SetInputAsHandled();
+        using (FrameProfiler.Measure(ProfileSection.Hud))
+        {
+            _hud.Refresh(new HudState(
+                sim.Tick,
+                _clock.Speed,
+                sim.World.Entities.Store<DigOrder>().Count,
+                _terrainView.Hovered,
+                _terrainView.LastChunksRebuilt,
+                _waterView.ActiveChunks,
+                _terrainView.ChunkTotal,
+                _terrainView.StrataColoring));
+        }
     }
 
     /// <summary>
-    /// The repo's data/ folder, next to game/. Exported builds will need data/ shipped beside the
-    /// executable; that belongs to the build pipeline (DEV-05).
+    /// The repo's data/ folder, next to game/. Exported builds will need data/ shipped beside the executable;
+    /// that belongs to the build pipeline (DEV-05).
     /// </summary>
     private static string DataDirectory() =>
         Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "data"));
 
-    private static string DescribeMaterials(GameContent content)
+    private void ShowContentErrors(string message)
     {
-        var text = new StringBuilder();
-        text.Append($"Materials  (materials.json v{content.Versions.Materials}, fingerprint {content.Fingerprint:X16})\n");
-        foreach (LayerDef layer in content.Layers)
+        var layer = new CanvasLayer();
+        var label = new RichTextLabel
         {
-            MaterialDef m = layer.Material;
-            string thickness = layer.IsBottom ? "bottom" : $"{layer.MinThicknessCm}-{layer.MaxThicknessCm} cm";
-            text.Append($"  [color={m.Colour}]■[/color] {Escape(m.DisplayName),-12} hardness {m.Hardness,2}   {m.DensityKgPerM3} kg/m³   {thickness}\n");
-        }
-
-        return text.ToString();
+            OffsetLeft = 16,
+            OffsetTop = 16,
+            OffsetRight = 1136,
+            OffsetBottom = 640,
+            BbcodeEnabled = true,
+            ScrollActive = false,
+        };
+        label.AddThemeFontOverride("normal_font", new SystemFont { FontNames = new[] { "Consolas", "monospace" } });
+        label.AddThemeFontSizeOverride("normal_font_size", 18);
+        label.Text = "[color=#ff6b6b]" + message.Replace("[", "[lb]") + "[/color]";
+        layer.AddChild(label);
+        AddChild(layer);
     }
 
-    private void RefreshHud(Simulation sim)
+    // --dig-benchmark: 4x speed; 3 s warm-up, 3 s idle measurement, 8 s holding debug dig on a chunk-border
+    // cell beside the creek, then print both windows and quit.
+    private const double WarmUpEnd = 3;
+    private const double IdleEnd = 6;
+    private const double DigEnd = 14;
+    private bool _benchmark;
+    private double _benchmarkTime;
+    private long _lastFrameStart;
+    private string _idleReport = "";
+
+    private void StartBenchmark()
     {
-        _text.Clear();
-        Line("Mine Boss: simulation core");
-        Line($"Seed       {sim.World.Seed}");
-        Line($"Tick       {sim.Tick}  ({sim.Tick / (double)Simulation.TicksPerSecond:F1} game-s)");
-        Line($"Speed      {(_clock.Speed == 0 ? "paused" : _clock.Speed + "x")}");
-        Line($"Systems    {sim.World.Systems.Count}   Entities {sim.World.Entities.Count}");
-        Line($"Commands   {sim.CommandLog.Count} applied, {sim.PendingCommandCount} pending");
-        Line($"Dropped    {_clock.DroppedTicks} ticks");
-        Line($"Hash       {sim.StateHash():X16}");
-        if (_world is not null)
-        {
-            IReadOnlyWater water = _world.Water;
-            Line($"Terrain    {_world.Terrain.Width}x{_world.Terrain.Depth} cells, generated in {_world.GenerationTime.TotalMilliseconds:F0} ms");
-            // Depths are mm over one cell: 1 mm on a 1 m² cell is 1 L, so scale by the cell's area in m².
-            double cellAreaM2 = _world.Terrain.CellSizeCm * _world.Terrain.CellSizeCm / 10_000.0;
-            Line($"Water      {water.TotalMm * cellAreaM2 / 1000:F1} m³ on map, {water.DrainedMm * cellAreaM2 / 1000:F1} m³ drained " +
-                $"(warm-up {_world.WarmUpTime.TotalMilliseconds:F0} ms)");
-        }
-        Line("");
-        _text.Append(_materialLines);
-        Line("");
-        Line("Space pause   1-4 speed");
-        _hud.Text = _text.ToString();
+        _benchmark = true;
+        // Vsync would pin every frame to the monitor's refresh and hide the real cost.
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+        Engine.MaxFps = 0;
+        _clock.Speed = 4;
     }
 
-    // Content text goes into BBCode; a stray '[' in a display name must not become markup.
-    private static string Escape(string text) => text.Replace("[", "[lb]");
+    private void AdvanceBenchmark(double delta)
+    {
+        double before = _benchmarkTime;
+        _benchmarkTime += delta;
+        bool Crossed(double t) => before < t && _benchmarkTime >= t;
 
-    // AppendLine writes \r\n on Windows, which Godot renders as a blank line.
-    private void Line(string text) => _text.Append(text).Append('\n');
+        if (Crossed(WarmUpEnd))
+        {
+            FrameProfiler.ResetWindow();
+            FrameProfiler.Recording = true;
+        }
+
+        if (Crossed(IdleEnd))
+        {
+            _idleReport = FrameProfiler.Report("idle, 4x");
+            FrameProfiler.ResetWindow();
+            const int x = ChunkMath.ChunkSize; // on a chunk border, so each dig touches two chunks
+            int z = _world.Terrain.CreekCenterZ(x) + 3;
+            Vector3 cell = _terrainView.CellToWorld(x, z);
+            _terrainView.BeginScriptedHold(GetViewport().GetCamera3D().UnprojectPosition(cell));
+        }
+
+        if (Crossed(DigEnd))
+        {
+            _terrainView.EndScriptedHold();
+            GD.Print(_idleReport);
+            GD.Print(FrameProfiler.Report("holding debug dig, 4x"));
+            GD.Print($"Terrain removed: {Enumerable.Range(0, _world.Terrain.LayerCount).Sum(l => _world.Terrain.RemovedVolumeCm3(l)) / 1_000_000.0:0.00} m³, " +
+                $"open dig orders {_world.Sim.World.Entities.Store<DigOrder>().Count}");
+            GetTree().Quit();
+        }
+    }
 }

@@ -16,6 +16,6 @@
     "scouredInChannel": ["topsoil", "overburden"]
   },
   "digging": {
-    "debugEffortPerTick": 400
+    "debugEffortPerTick": 45
   }
 }
