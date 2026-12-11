@@ -8,7 +8,7 @@ Technology is unlocked by history and earned by the operation: an item appears w
 
 **Five rules for every technology**
 
-1. **Historical gate:** each item has an availability year. Nothing appears before it existed in the West. Items can also be withdrawn (hydraulic mining after 1884).
+1. **Historical gate:** each item has an availability year. Nothing appears before it existed in the West. Items can also be restricted (hydraulic mining after 1884: debris must be impounded).
 2. **Ground gate:** an item only makes sense on the right ground. A sluice needs gravel and water; a stamp mill needs a lode; a dredge needs deep, wet gravel.
 3. **Labor gate:** each item has a minimum and an optimal crew, and some need specialists (timberman, engineer, millwright). No crew, no output.
 4. **Money gate:** build cost plus daily upkeep (fuel, parts, wages). Running costs matter more than purchase price.
@@ -26,7 +26,13 @@ Technology is unlocked by history and earned by the operation: an item appears w
 
 ## Tech tree at a glance
 
-&#91;embedded content: tech tree · 4 eras × 4 ways the mine scales\]
+| Way the mine scales | Placer (1849 onward) | Hydraulic (1853–1884) | Hard rock (1850s–1890s) | Industrial (1887–1910) |
+| --- | --- | --- | --- | --- |
+| **Move ground** | Pick, shovel, pan → rocker → long tom → sluice; ground sluicing | Hose and nozzle (1853) → monitor (1860s) | Hand drilling and black powder → compressed-air rock drill (1866) → dynamite (1867) | Bucket-line dredge (1898); steam shovel and rail haulage; aerial tramway |
+| **Go deeper** | Open cut; drift mine along bedrock | Bedrock tunnel under the pit | Shaft with windlass → horse whim → steam pony hoist → headframe and cage; levels and drifts; post-and-cap, square-set (1860) and waste fill | Electric hoists |
+| **Recover gold** | Pan → riffles → mercury in riffles | Long sluice through the bedrock tunnel | Arrastra → stamp mill → amalgamation plates and pans; assay office on site | Cyanide process (1887; U.S. plant 1891); reworking old tailings |
+| **Water and power** | Creek edge → first ditches feeding long toms and sluices | Reservoir and dam, main ditch and flume, pressure pipe (penstock); debris dam (1884) | Bailing and hand pumps → Cornish pump → drainage adit (Sutro Tunnel, 1869–1879); steam burning wood or coal | Hydroelectric plant and AC power line (1891); electric motors |
+| **Gates** | Gravel and water; crew of 1–6; little money | High water (head) and big capital; debris restricted after 1884 | A lode; specialists (timberman, hoist engineer, powder man, millwright, assayer); timber and fuel supply | Power network; large capital (about $50,000 per dredge); skilled operators |
 
 Read across a row to see one way the mine scales through history; read down a column to see what a single era adds. The eras overlap in time: a player can run sluices, a hydraulic pit and a shaft at once if the ground supports them.
 
@@ -56,9 +62,9 @@ Hydraulic mining is the game's first taste of industrial scale: one nozzle moves
 
 **History in brief**
 
-- **1853:** Edward Matteson first used a pressurised water jet near Nevada City, at first through canvas hose, replaced with crinoline hose by the 1860s ([Wikipedia](https://en.wikipedia.com/wiki/Hydraulicking)).
-- **Scale:** water was carried long distances to holding ponds several hundred feet above the workings ([Wikipedia](https://en.wikipedia.com/wiki/Hydraulicking)). A monitor with an 8-inch nozzle could direct 16,000 gallons a minute and tear away 4,000 cubic yards of earth a day ([Smithsonian](https://www.smithsonianmag.com/history/turning-water-to-gold-170493109/?page=1)).
-- **January 7, 1884:** in Woodruff v. North Bloomfield, Judge Lorenzo Sawyer ruled that hydraulic mining was not illegal, but a company could no longer dump its debris in the river and had to impound it ([Smithsonian](https://www.smithsonianmag.com/history/turning-water-to-gold-170493109/?page=1)). It is considered California's first major environmental law ([Wikipedia](https://en.Wikipedia.com/wiki/Woodruff_v._North_Bloomfield_Gravel_Mining_Company)).
+- **1853:** Edward Matteson first used a pressurised water jet near Nevada City, at first through canvas hose, replaced with crinoline hose by the 1860s ([Wikipedia](https://en.wikipedia.org/wiki/Hydraulic_mining)).
+- **Scale:** water was carried long distances to holding ponds several hundred feet above the workings ([Wikipedia](https://en.wikipedia.org/wiki/Hydraulic_mining)). A monitor with an 8-inch nozzle could direct 16,000 gallons a minute and tear away 4,000 cubic yards of earth a day ([Smithsonian](https://www.smithsonianmag.com/history/turning-water-to-gold-170493109/?page=1)).
+- **January 7, 1884:** in Woodruff v. North Bloomfield, Judge Lorenzo Sawyer ruled that hydraulic mining was not illegal, but a company could no longer dump its debris in the river and had to impound it ([Smithsonian](https://www.smithsonianmag.com/history/turning-water-to-gold-170493109/?page=1)). It is considered California's first major environmental law ([Wikipedia](https://en.wikipedia.org/wiki/Woodruff_v._North_Bloomfield_Gravel_Mining_Company)).
 
 **Technologies**
 
@@ -100,7 +106,7 @@ Hard rock turns the mine vertical: gold sits in quartz veins below the surface, 
 | Square-set timbering | 1860 | Invented by Philipp Deidesheimer at the Comstock's Ophir mine: interlocking timber frames that extend in every direction to fill large openings ([Nevada Bureau of Mines](https://nbmg.unr.edu/ScienceEducation/ScienceOfTheComstock/Physics-Timbering.html)) |
 | Waste fill | 1850s | Backfilling stopes with waste rock where timber is scarce ([California Mining Bureau, 1890](https://scvhistory.com/scvhistory/files/calmining1890/files/basic-html/page931.html)) |
 
-Timber is a real supply chain: the Comstock used 600 million board feet of lumber and 2 million cords of firewood over 20 years ([HistoryNet](https://acceptance.historynet.com/?p=13731997)). In the game, lumber and fuel become hauled resources, and a timber flume or sawmill becomes a late-game investment.
+Timber is a real supply chain: the Comstock used 600 million board feet of lumber and 2 million cords of firewood over 20 years ([HistoryNet](https://www.historynet.com/square-set-timbering-v-flume-kept-comstock-lode-running-strong/)). In the game, lumber and fuel become hauled resources, and a timber flume or sawmill becomes a late-game investment.
 
 **Breaking rock (drilling and blasting)**
 
@@ -116,7 +122,7 @@ Timber is a real supply chain: the Comstock used 600 million board feet of lumbe
 | --- | --- | --- |
 | Bailing and hand pumps | 1850s | Fine for shallow workings |
 | Cornish pump | 1860s | Steam-driven pump rods down the shaft; heavy fuel use |
-| Drainage tunnel (adit) | 1869–1879 (Sutro Tunnel) | A tunnel driven in from a lower valley drains the mine by gravity; the Sutro Tunnel ran 3.88 miles to the Comstock and released water in 1879 ([Wikipedia](https://Www.wikipedia.org/wiki/Sutro_Tunnel)) |
+| Drainage tunnel (adit) | 1869–1879 (Sutro Tunnel) | A tunnel driven in from a lower valley drains the mine by gravity; the Sutro Tunnel ran 3.88 miles to the Comstock and released water in 1879 ([Wikipedia](https://en.wikipedia.org/wiki/Sutro_Tunnel)) |
 
 **Crushing and recovering gold (milling)**
 
@@ -139,7 +145,7 @@ The endgame is about power and chemistry: electricity replaces hauled fuel, cyan
 
 | Technology | Available | What it does | Source |
 | --- | --- | --- | --- |
-| Cyanide process | Patented 1887; first U.S. commercial plant by 1891 (Mercur, Utah) | Dissolves gold from finely crushed ore; up to 96% recovery; makes low-grade ore and old tailings worth processing | [Wikipedia](https://www.Wikipedia.com/wiki/Cyanide_process) |
+| Cyanide process | Patented 1887; first U.S. commercial plant by 1891 (Mercur, Utah) | Dissolves gold from finely crushed ore; up to 96% recovery; makes low-grade ore and old tailings worth processing | [Wikipedia](https://en.wikipedia.org/wiki/Gold_cyanidation) |
 | Hydroelectric plant and AC power line | 1891 | A 100 hp AC generator at Ames powered the Gold King mill 2.6 miles away; the mine had been spending $2,500 a month hauling wood for its steam engines | [IEEE Pikes Peak](https://site.ieee.org/pikespeak/files/2020/07/Ames-Power-Station-black.pdf) |
 | Electric motors (hoists, pumps, stamps, drills via compressors) | 1890s | Replace steam engines wherever power lines reach; no fuel hauling | Game design |
 | Bucket-line dredge | 1898 in California (Oroville) | Floating plant that digs, washes and stacks gravel; 35 dredges worked Oroville by 1908 | [Museum of California](https://explore.museumca.org/goldrush/dist-oroville.html) |
@@ -190,16 +196,16 @@ The official price of gold barely moved in this era, so a historically honest ma
 **What the research shows**
 
 - **The official price was fixed.** From 1837 the U.S. price was $20.67 an ounce, holding until 1933; paper dollars could be traded for gold at that price except during the Civil War years ([MeltValue](https://meltvalue.com/history-of-the-gold-standard)).
-- **Raw dust sold well below it.** At a public meeting in San Francisco on September 9, 1848, dust was valued at $16 an ounce, while good unrefined California gold sold for $18 or more in the East ([PCGS, Garrett Collection](https://www.pcgs.com/books/garret/Chapter11)). Before 1849 the going rate in San Francisco was $14, and less in the mines; assay offices and competing banks later raised clean dust to $17 ([California Inter Pocula](https://kwx.liehendr.com/content/wikisource_en_all_maxi_2022-09/A/Page%3ACalifornia_Inter_Pocula.djvu/352)).
-- **Coin shortages made it worse.** With coins nearly impossible to get, dust worth $16 in San Francisco was sometimes auctioned for $6 to $8 an ounce ([PCGS](https://auth.pcgs.com/books/garret/Chapter11)).
+- **Raw dust sold well below it.** At a public meeting in San Francisco on September 9, 1848, dust was valued at $16 an ounce, while good unrefined California gold sold for $18 or more in the East ([PCGS, Garrett Collection](https://www.pcgs.com/books/garret/Chapter11)). Before 1849 the going rate in San Francisco was $14, and less in the mines; assay offices and competing banks later raised clean dust to $17 ([California Inter Pocula](https://en.wikisource.org/wiki/Page:California_Inter_Pocula.djvu/352)).
+- **Coin shortages made it worse.** With coins nearly impossible to get, dust worth $16 in San Francisco was sometimes auctioned for $6 to $8 an ounce ([PCGS](https://www.pcgs.com/books/garret/Chapter11)).
 - **The Civil War broke the dollar, not gold.** From 1862 to 1879 paper greenbacks floated against gold. In July 1864 it took $285 in greenbacks to buy $100 in gold ([Benzinga](https://benzinga.com/z/21787603)). Convertibility returned on January 1, 1879 ([Bank of Canada](https://www.bankofcanada.ca/wp-content/uploads/2010/07/1854-1914.pdf)). The West Coast kept quoting prices in gold through this period ([University of Münster](https://epflicht.ulb.uni-muenster.de/download/pdf/465457)).
 
 **The game model**
 
 What the player receives per ounce:
 
-```latex
-\text{price} = \text{official price} \times \text{fineness} \times (1 - \text{local discount})
+```
+price = 20.67 × fineness × (1 − local discount)
 ```
 
 - **Official price:** $20.67, fixed by history. It never needs a random walk.
@@ -255,21 +261,21 @@ What the player receives per ounce:
 - [Gold rockers — Mindat](https://www.mindat.org/article.php/491/Gold+Rockers)
 - [Long tom sluice — 911 Metallurgist](https://www.911metallurgist.com/blog/long-tom-sluice/)
 - [Sluice water requirements — 911 Metallurgist](https://www.911metallurgist.com/?p=2503355)
-- [Hydraulic mining — Wikipedia](https://en.wikipedia.com/wiki/Hydraulicking)
+- [Hydraulic mining — Wikipedia](https://en.wikipedia.org/wiki/Hydraulic_mining)
 - [Turning Water to Gold — Smithsonian Magazine](https://www.smithsonianmag.com/history/turning-water-to-gold-170493109/?page=1)
-- [Woodruff v. North Bloomfield — Wikipedia](https://en.Wikipedia.com/wiki/Woodruff_v._North_Bloomfield_Gravel_Mining_Company)
+- [Woodruff v. North Bloomfield — Wikipedia](https://en.wikipedia.org/wiki/Woodruff_v._North_Bloomfield_Gravel_Mining_Company)
 - [Timbering — Nevada Bureau of Mines and Geology](https://nbmg.unr.edu/ScienceEducation/ScienceOfTheComstock/Physics-Timbering.html)
 - [California State Mining Bureau report, 1890, p. 931](https://scvhistory.com/scvhistory/files/calmining1890/files/basic-html/page931.html)
-- [Comstock lumber and fuel — HistoryNet](https://acceptance.historynet.com/?p=13731997)
+- [Comstock lumber and fuel — HistoryNet](https://www.historynet.com/square-set-timbering-v-flume-kept-comstock-lode-running-strong/)
 - [The evolution of technology redefined mining methods — Mining Gazette](https://www.mininggazette.com/news/life/2023/10/the-evolution-of-technology-redefined-mining-methods/)
-- [Sutro Tunnel — Wikipedia](https://Www.wikipedia.org/wiki/Sutro_Tunnel)
-- [Gold cyanidation — Wikipedia](https://www.Wikipedia.com/wiki/Cyanide_process)
+- [Sutro Tunnel — Wikipedia](https://en.wikipedia.org/wiki/Sutro_Tunnel)
+- [Gold cyanidation — Wikipedia](https://en.wikipedia.org/wiki/Gold_cyanidation)
 - [Ames Power Station — IEEE Pikes Peak Section](https://site.ieee.org/pikespeak/files/2020/07/Ames-Power-Station-black.pdf)
 - [Oroville district — Oakland Museum of California](https://explore.museumca.org/goldrush/dist-oroville.html)
 - [Indiana dredge, Oroville, 1901 — California State Library](https://calisphere.org/item/c0b650364a29924efd85a11b66f36e5b)
 - [History of the gold standard — MeltValue](https://meltvalue.com/history-of-the-gold-standard)
 - [Gold coinage of California — PCGS, Garrett Collection](https://www.pcgs.com/books/garret/Chapter11)
-- [California Inter Pocula, gold-dust trade](https://kwx.liehendr.com/content/wikisource_en_all_maxi_2022-09/A/Page%3ACalifornia_Inter_Pocula.djvu/352)
+- [California Inter Pocula, gold-dust trade](https://en.wikisource.org/wiki/Page:California_Inter_Pocula.djvu/352)
 - [Greenbacks, July 1864 — Benzinga](https://benzinga.com/z/21787603)
 - [The Canadian dollar, 1854–1914 — Bank of Canada](https://www.bankofcanada.ca/wp-content/uploads/2010/07/1854-1914.pdf)
 - [Restoration of the gold standard after the Civil War — University of Münster](https://epflicht.ulb.uni-muenster.de/download/pdf/465457)

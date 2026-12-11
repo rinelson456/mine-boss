@@ -430,7 +430,7 @@ Build in this order: each milestone ends with something playable that tests one 
 
 5.  **Economy loop:** assay office, camp store, ledger, needs (ECO-01 to ECO-06). Exit: dig, sell, buy food and tools for several in-game weeks without the debug console.
 
-6.  **Equipment and water:** rocker, sluice, ditches, crew minimums (EQP-01 to EQP-06, WAT-03, WAT-04, CON-01 to CON-04). Exit: a ditch-fed sluice clearly beats panning.
+6.  **Equipment and water:** rocker, sluice, ditches, crew minimums (EQP-01 to EQP-06, WAT-03, WAT-04, WAT-05, WAT-10, CON-01 to CON-04). Exit: a ditch-fed sluice clearly beats panning.
 
 7.  **Hiring and claims:** labor pool, wages vs shares, housing, claim filing and work requirement (LAB-01 to LAB-05, CLM-01 to CLM-04). Exit: grow from 1 to 5 sims over a season.
 
