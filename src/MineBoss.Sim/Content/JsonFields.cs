@@ -78,7 +78,7 @@ internal sealed class JsonFields
         return _element.TryGetProperty(name, out JsonElement value) ? ReadInt(name, value) : null;
     }
 
-    public JsonElement? RequiredArray(string name)
+    public JsonElement? RequiredArray(string name, bool allowEmpty = false)
     {
         if (!TryGetRequired(name, out JsonElement value))
         {
@@ -91,9 +91,30 @@ internal sealed class JsonFields
             return null;
         }
 
-        if (value.GetArrayLength() == 0)
+        if (!allowEmpty && value.GetArrayLength() == 0)
         {
             Error(name, "must not be empty.");
+            return null;
+        }
+
+        return value;
+    }
+
+    /// <summary>A nested object, opened for reading. Null (after recording an error) if missing or not an object.</summary>
+    public JsonFields? RequiredObject(string name)
+    {
+        return TryGetRequired(name, out JsonElement value)
+            ? Open(_file, value, FieldPath(name), _errors)
+            : null;
+    }
+
+    /// <summary>A required whole number that must lie in [min, max].</summary>
+    public int? RequiredInt(string name, int min, int max)
+    {
+        int? value = RequiredInt(name);
+        if (value is int v && (v < min || v > max))
+        {
+            Error(name, $"{v} must be {min}..{max}.");
             return null;
         }
 

@@ -11,15 +11,19 @@ namespace MineBoss.Sim;
 public static partial class ContentLoader
 {
     public const string MaterialsFile = "materials.json";
+    public const string TerrainFile = "terrain.json";
+    public const string WaterFile = "water.json";
 
     /// <summary>Format versions this build can read, per file. Unknown versions are refused, not guessed at.</summary>
     public static readonly IReadOnlyList<int> SupportedMaterialsVersions = new[] { 1 };
+    public static readonly IReadOnlyList<int> SupportedTerrainVersions = new[] { 1 };
+    public static readonly IReadOnlyList<int> SupportedWaterVersions = new[] { 1 };
 
     public const int MinHardness = 1;
     public const int MaxHardness = 10;
     public const int MaxDensityKgPerM3 = 25_000; // denser than any natural material; catches unit mistakes
 
-    private static readonly string[] KnownFiles = { MaterialsFile };
+    private static readonly string[] KnownFiles = { MaterialsFile, TerrainFile, WaterFile };
 
     public static GameContent LoadDirectory(string directory)
     {
@@ -49,25 +53,46 @@ public static partial class ContentLoader
             }
         }
 
-        GameContent? content = null;
-        if (!files.TryGetValue(MaterialsFile, out string? materialsJson))
-        {
-            errors.Add($"{MaterialsFile}: required file is missing.");
-        }
-        else
-        {
-            content = LoadMaterials(materialsJson, errors);
-        }
+        MaterialsData? materials = Required(files, MaterialsFile, errors) is string materialsJson
+            ? LoadMaterials(materialsJson, errors)
+            : null;
+        Versioned<TerrainSettings>? terrain = Required(files, TerrainFile, errors) is string terrainJson
+            ? LoadTerrain(terrainJson, materials, errors)
+            : null;
+        Versioned<WaterSettings>? water = Required(files, WaterFile, errors) is string waterJson
+            ? LoadWater(waterJson, errors)
+            : null;
 
-        if (errors.Count > 0 || content is null)
+        if (errors.Count > 0 || materials is null || terrain is null || water is null)
         {
             throw new ContentLoadException(errors);
         }
 
-        return content;
+        return new GameContent(
+            new ContentVersions(materials.Version, terrain.Version, water.Version),
+            materials.Materials,
+            materials.Layers,
+            terrain.Value,
+            water.Value);
     }
 
-    private static GameContent? LoadMaterials(string json, List<string> errors)
+    private static string? Required(IReadOnlyDictionary<string, string> files, string name, List<string> errors)
+    {
+        if (files.TryGetValue(name, out string? json))
+        {
+            return json;
+        }
+
+        errors.Add($"{name}: required file is missing.");
+        return null;
+    }
+
+    private sealed record MaterialsData(
+        int Version, List<MaterialDef> Materials, List<LayerDef> Layers, IReadOnlyDictionary<string, MaterialDef> ById);
+
+    private sealed record Versioned<T>(int Version, T Value);
+
+    private static MaterialsData? LoadMaterials(string json, List<string> errors)
     {
         const string file = MaterialsFile;
         int errorsBefore = errors.Count;
@@ -84,11 +109,7 @@ public static partial class ContentLoader
             return null;
         }
 
-        int? version = root.RequiredInt("version");
-        if (version is int v && !SupportedMaterialsVersions.Contains(v))
-        {
-            root.Error("version", $"unsupported version {v} (this build reads {string.Join(", ", SupportedMaterialsVersions)}).");
-        }
+        int? version = ReadVersion(root, SupportedMaterialsVersions);
 
         var materials = new List<MaterialDef>();
         var byId = new Dictionary<string, MaterialDef>(StringComparer.Ordinal);
@@ -146,8 +167,154 @@ public static partial class ContentLoader
         root.RejectUnknownFields();
 
         return errors.Count == errorsBefore
-            ? new GameContent(version!.Value, materials, layers)
+            ? new MaterialsData(version!.Value, materials, layers, byId)
             : null;
+    }
+
+    private static Versioned<TerrainSettings>? LoadTerrain(string json, MaterialsData? materials, List<string> errors)
+    {
+        const string file = TerrainFile;
+        int errorsBefore = errors.Count;
+        using JsonDocument? document = Parse(file, json, errors);
+        JsonFields? root = document is null ? null : JsonFields.Open(file, document.RootElement, "", errors);
+        if (root is null)
+        {
+            return null;
+        }
+
+        int? version = ReadVersion(root, SupportedTerrainVersions);
+
+        int? width = null, depth = null, cellSize = null;
+        if (root.RequiredObject("map") is JsonFields map)
+        {
+            width = map.RequiredInt("widthCells", 16, 1024);
+            depth = map.RequiredInt("depthCells", 16, 1024);
+            cellSize = map.RequiredInt("cellSizeCm", 10, 1000);
+            map.RejectUnknownFields();
+        }
+
+        int? valleyHalf = null, channelHalf = null, drop = null, bedBase = null, hillBase = null, relief = null, detail = null;
+        var scoured = new List<MaterialDef>();
+        if (root.RequiredObject("valley") is JsonFields valley)
+        {
+            valleyHalf = valley.RequiredInt("valleyHalfWidthCells", 1, 512);
+            channelHalf = valley.RequiredInt("channelHalfWidthCells", 0, 64);
+            if (valleyHalf is int v && channelHalf is int c && c >= v)
+            {
+                valley.Error("channelHalfWidthCells", $"{c} must be less than valleyHalfWidthCells {v}.");
+            }
+
+            drop = valley.RequiredInt("creekDropCm", 0, 100_000);
+            bedBase = valley.RequiredInt("bedBaseCm", 1, 1_000_000);
+            hillBase = valley.RequiredInt("hillBaseCm", 1, 1_000_000);
+            if (bedBase is int bed && hillBase is int hill && hill <= bed)
+            {
+                // Banks below the bed would let the creek spill out of its valley.
+                valley.Error("hillBaseCm", $"{hill} must be greater than bedBaseCm {bed}.");
+            }
+
+            relief = valley.RequiredInt("hillReliefCm", 0, 100_000);
+            detail = valley.RequiredInt("hillDetailCm", 0, 100_000);
+
+            if (valley.RequiredArray("scouredInChannel", allowEmpty: true) is JsonElement list)
+            {
+                int index = 0;
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (JsonElement item in list.EnumerateArray())
+                {
+                    string name = $"scouredInChannel[{index++}]";
+                    if (item.ValueKind != JsonValueKind.String)
+                    {
+                        valley.Error(name, "must be a material id string.");
+                        continue;
+                    }
+
+                    string id = item.GetString()!;
+                    if (materials is null)
+                    {
+                        continue; // materials.json is broken and already reported
+                    }
+
+                    LayerDef? layer = materials.Layers.FirstOrDefault(l => l.Material.Id == id);
+                    if (!materials.ById.ContainsKey(id))
+                    {
+                        valley.Error(name, $"unknown material '{id}'.");
+                    }
+                    else if (layer is null)
+                    {
+                        valley.Error(name, $"'{id}' is not in the layer stack.");
+                    }
+                    else if (layer.IsBottom)
+                    {
+                        valley.Error(name, $"'{id}' is the bottom layer; the creek can't scour through it.");
+                    }
+                    else if (!seen.Add(id))
+                    {
+                        valley.Error(name, $"'{id}' is listed more than once.");
+                    }
+                    else
+                    {
+                        scoured.Add(layer.Material);
+                    }
+                }
+            }
+
+            valley.RejectUnknownFields();
+        }
+
+        int? effort = null;
+        if (root.RequiredObject("digging") is JsonFields digging)
+        {
+            effort = digging.RequiredInt("debugEffortPerTick", 1, 1_000_000);
+            digging.RejectUnknownFields();
+        }
+
+        root.RejectUnknownFields();
+        if (errors.Count != errorsBefore)
+        {
+            return null;
+        }
+
+        return new Versioned<TerrainSettings>(version!.Value, new TerrainSettings(
+            width!.Value, depth!.Value, cellSize!.Value,
+            valleyHalf!.Value, channelHalf!.Value, drop!.Value, bedBase!.Value, hillBase!.Value,
+            relief!.Value, detail!.Value, scoured.AsReadOnly(), effort!.Value));
+    }
+
+    private static Versioned<WaterSettings>? LoadWater(string json, List<string> errors)
+    {
+        const string file = WaterFile;
+        int errorsBefore = errors.Count;
+        using JsonDocument? document = Parse(file, json, errors);
+        JsonFields? root = document is null ? null : JsonFields.Open(file, document.RootElement, "", errors);
+        if (root is null)
+        {
+            return null;
+        }
+
+        int? version = ReadVersion(root, SupportedWaterVersions);
+        int? inflow = root.RequiredInt("sourceInflowMmPerStep", 0, 10_000);
+        // Retention of 1000 would mean no damping at all: flow would never settle.
+        int? damping = root.RequiredInt("dampingPermille", 0, 999);
+        int? gain = root.RequiredInt("gainPermille", 1, 1000);
+        int? warmup = root.RequiredInt("warmupSteps", 0, 100_000);
+        root.RejectUnknownFields();
+
+        return errors.Count == errorsBefore
+            ? new Versioned<WaterSettings>(version!.Value, new WaterSettings(inflow!.Value, damping!.Value, gain!.Value, warmup!.Value))
+            : null;
+    }
+
+    private static int? ReadVersion(JsonFields root, IReadOnlyList<int> supported)
+    {
+        int? version = root.RequiredInt("version");
+        if (version is int v && !supported.Contains(v))
+        {
+            root.Error("version", $"unsupported version {v} (this build reads {string.Join(", ", supported)}).");
+            return null;
+        }
+
+        return version;
     }
 
     private static MaterialDef? ReadMaterial(

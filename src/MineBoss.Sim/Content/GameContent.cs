@@ -8,9 +8,16 @@ public sealed class GameContent
 {
     private readonly Dictionary<string, MaterialDef> _materialsById;
 
-    internal GameContent(int materialsVersion, IReadOnlyList<MaterialDef> materials, IReadOnlyList<LayerDef> layers)
+    internal GameContent(
+        ContentVersions versions,
+        IReadOnlyList<MaterialDef> materials,
+        IReadOnlyList<LayerDef> layers,
+        TerrainSettings terrain,
+        WaterSettings water)
     {
-        MaterialsVersion = materialsVersion;
+        Versions = versions;
+        Terrain = terrain;
+        Water = water;
         // Read-only wrappers over private copies: callers can't cast back to a list and edit content.
         Materials = Array.AsReadOnly(materials.ToArray());
         Layers = Array.AsReadOnly(layers.ToArray());
@@ -18,8 +25,14 @@ public sealed class GameContent
         Fingerprint = ComputeFingerprint();
     }
 
-    /// <summary>Format version of materials.json.</summary>
-    public int MaterialsVersion { get; }
+    /// <summary>Format version of each content file.</summary>
+    public ContentVersions Versions { get; }
+
+    /// <summary>Map size and creek-valley generator settings (terrain.json).</summary>
+    public TerrainSettings Terrain { get; }
+
+    /// <summary>Water tuning (water.json).</summary>
+    public WaterSettings Water { get; }
 
     /// <summary>Materials in file order.</summary>
     public IReadOnlyList<MaterialDef> Materials { get; }
@@ -43,14 +56,14 @@ public sealed class GameContent
 
     internal void AppendHash(StateHasher hasher)
     {
-        hasher.Add(MaterialsVersion);
+        Versions.AppendHash(hasher);
         hasher.Add(Fingerprint);
     }
 
     private ulong ComputeFingerprint()
     {
         var hasher = new StateHasher();
-        hasher.Add(MaterialsVersion);
+        Versions.AppendHash(hasher);
         hasher.Add(Materials.Count);
         foreach (MaterialDef material in Materials)
         {
@@ -67,6 +80,33 @@ public sealed class GameContent
             hasher.Add(layer.MaxThicknessCm ?? -1);
         }
 
+        // Every terrain and water setting changes the simulation, so all of them are fingerprinted.
+        TerrainSettings t = Terrain;
+        hasher.AddAll(stackalloc int[]
+        {
+            t.WidthCells, t.DepthCells, t.CellSizeCm, t.ValleyHalfWidthCells, t.ChannelHalfWidthCells,
+            t.CreekDropCm, t.BedBaseCm, t.HillBaseCm, t.HillReliefCm, t.HillDetailCm, t.DebugDigEffortPerTick,
+        });
+        hasher.Add(t.ScouredInChannel.Count);
+        foreach (MaterialDef material in t.ScouredInChannel)
+        {
+            hasher.Add(material.Id);
+        }
+
+        WaterSettings w = Water;
+        hasher.AddAll(stackalloc int[] { w.SourceInflowMmPerStep, w.DampingPermille, w.GainPermille, w.WarmupSteps });
+
         return hasher.Value;
+    }
+}
+
+/// <summary>Format version of each content file, in the state hash alongside the fingerprint.</summary>
+public readonly record struct ContentVersions(int Materials, int Terrain, int Water)
+{
+    internal void AppendHash(StateHasher hasher)
+    {
+        hasher.Add(Materials);
+        hasher.Add(Terrain);
+        hasher.Add(Water);
     }
 }

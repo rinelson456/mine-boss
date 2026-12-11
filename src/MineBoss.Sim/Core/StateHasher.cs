@@ -33,6 +33,35 @@ public sealed class StateHasher
 
     public void Add(bool value) => Add(value ? (byte)1 : (byte)0);
 
+    /// <summary>
+    /// Hashes a length prefix and then every element. Large state (terrain, water) is hashed a whole word per
+    /// step rather than byte by byte: about 8x faster, and each step is still a bijection of the running value,
+    /// so changing any one element always changes the result.
+    /// </summary>
+    public void AddAll(ReadOnlySpan<int> values)
+    {
+        Add(values.Length);
+        ulong value = Value;
+        foreach (int element in values)
+        {
+            value = unchecked((value ^ (uint)element) * Prime);
+        }
+
+        Value = value;
+    }
+
+    public void AddAll(ReadOnlySpan<long> values)
+    {
+        Add(values.Length);
+        ulong value = Value;
+        foreach (long element in values)
+        {
+            value = unchecked((value ^ (ulong)element) * Prime);
+        }
+
+        Value = value;
+    }
+
     /// <summary>Hashes UTF-16 code units with a length prefix, so "ab"+"c" and "a"+"bc" differ.</summary>
     public void Add(string value)
     {

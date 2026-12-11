@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "sourceInflowMmPerStep": 10,
+  "dampingPermille": 900,
+  "gainPermille": 250,
+  "warmupSteps": 800
+}

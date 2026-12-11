@@ -13,7 +13,7 @@ public class ContentLoaderTests
     {
         GameContent content = ContentLoader.LoadDirectory(TestContent.DataDirectory);
 
-        Assert.Equal(1, content.MaterialsVersion);
+        Assert.Equal(new ContentVersions(1, 1, 1), content.Versions);
         Assert.Equal(
             new[] { "topsoil", "overburden", "gravel", "pay_streak", "bedrock" },
             content.Materials.Select(m => m.Id));
@@ -63,7 +63,7 @@ public class ContentLoaderTests
     public void CommentsAreAllowed()
     {
         string json = "// materials\n" + TestContent.RealMaterialsJson;
-        GameContent content = ContentLoader.Load(new Dictionary<string, string> { [ContentLoader.MaterialsFile] = json });
+        GameContent content = ContentLoader.Load(TestContent.FilesWithText(ContentLoader.MaterialsFile, json));
         Assert.Equal(5, content.Materials.Count);
     }
 
@@ -76,9 +76,23 @@ public class ContentLoaderTests
     }
 
     [Fact]
-    public void MissingMaterialsFileIsAnError()
+    public void MissingFilesAreErrors()
     {
-        AssertSingleError(() => ContentLoader.Load(new Dictionary<string, string>()), "materials.json: required file is missing.");
+        ContentLoadException ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(new Dictionary<string, string>()));
+        Assert.Equal(
+            new[] { "materials.json: required file is missing.", "terrain.json: required file is missing.", "water.json: required file is missing." },
+            ex.Errors);
+    }
+
+    [Theory]
+    [InlineData("materials.json")]
+    [InlineData("terrain.json")]
+    [InlineData("water.json")]
+    public void EachFileIsRequired(string file)
+    {
+        Dictionary<string, string> files = TestContent.RealFiles();
+        files.Remove(file);
+        AssertSingleError(() => ContentLoader.Load(files), $"{file}: required file is missing.");
     }
 
     [Fact]
@@ -92,14 +106,14 @@ public class ContentLoaderTests
     [Fact]
     public void InvalidJsonReportsLine()
     {
-        var files = new Dictionary<string, string> { [ContentLoader.MaterialsFile] = "{\n  \"version\": 1,\n  oops\n}" };
+        var files = TestContent.FilesWithText(ContentLoader.MaterialsFile, "{\n  \"version\": 1,\n  oops\n}");
         AssertSingleError(() => ContentLoader.Load(files), "materials.json: invalid JSON at line 3");
     }
 
     [Fact]
     public void RootMustBeAnObject()
     {
-        var files = new Dictionary<string, string> { [ContentLoader.MaterialsFile] = "[]" };
+        var files = TestContent.FilesWithText(ContentLoader.MaterialsFile, "[]");
         AssertSingleError(() => ContentLoader.Load(files), "materials.json: (top level): must be an object.");
     }
 
@@ -147,7 +161,7 @@ public class ContentLoaderTests
     public void DuplicateJsonKey()
     {
         string json = TestContent.RealMaterialsJson.Replace("\"version\": 1,", "\"version\": 1, \"version\": 1,");
-        var files = new Dictionary<string, string> { [ContentLoader.MaterialsFile] = json };
+        var files = TestContent.FilesWithText(ContentLoader.MaterialsFile, json);
         AssertSingleError(() => ContentLoader.Load(files), "materials.json: version: field appears more than once.");
     }
 
@@ -306,7 +320,7 @@ public class ContentLoaderTests
     public void FingerprintIgnoresFormatting()
     {
         string compact = JsonNode.Parse(TestContent.RealMaterialsJson)!.ToJsonString();
-        GameContent content = ContentLoader.Load(new Dictionary<string, string> { [ContentLoader.MaterialsFile] = compact });
+        GameContent content = ContentLoader.Load(TestContent.FilesWithText(ContentLoader.MaterialsFile, compact));
         Assert.Equal(TestContent.Real.Fingerprint, content.Fingerprint);
     }
 

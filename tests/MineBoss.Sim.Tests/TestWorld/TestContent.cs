@@ -12,14 +12,40 @@ public static class TestContent
 
     public static GameContent Real => LazyReal.Value;
 
-    public static string RealMaterialsJson => File.ReadAllText(Path.Combine(DataDirectory, ContentLoader.MaterialsFile));
+    public static string RealJson(string file) => File.ReadAllText(Path.Combine(DataDirectory, file));
 
-    /// <summary>The real materials.json with an edit applied, as a file map ready for ContentLoader.Load.</summary>
-    public static Dictionary<string, string> MaterialsWith(Action<JsonObject> edit)
+    public static string RealMaterialsJson => RealJson(ContentLoader.MaterialsFile);
+
+    /// <summary>Every real content file, as a file map ready for ContentLoader.Load.</summary>
+    public static Dictionary<string, string> RealFiles() => new()
     {
-        JsonObject root = JsonNode.Parse(RealMaterialsJson)!.AsObject();
+        [ContentLoader.MaterialsFile] = RealJson(ContentLoader.MaterialsFile),
+        [ContentLoader.TerrainFile] = RealJson(ContentLoader.TerrainFile),
+        [ContentLoader.WaterFile] = RealJson(ContentLoader.WaterFile),
+    };
+
+    /// <summary>All real files, with one of them edited.</summary>
+    public static Dictionary<string, string> FilesWith(string file, Action<JsonObject> edit)
+    {
+        Dictionary<string, string> files = RealFiles();
+        JsonObject root = JsonNode.Parse(files[file])!.AsObject();
         edit(root);
-        return new Dictionary<string, string> { [ContentLoader.MaterialsFile] = root.ToJsonString() };
+        files[file] = root.ToJsonString();
+        return files;
+    }
+
+    public static Dictionary<string, string> MaterialsWith(Action<JsonObject> edit) => FilesWith(ContentLoader.MaterialsFile, edit);
+
+    public static Dictionary<string, string> TerrainWith(Action<JsonObject> edit) => FilesWith(ContentLoader.TerrainFile, edit);
+
+    public static Dictionary<string, string> WaterWith(Action<JsonObject> edit) => FilesWith(ContentLoader.WaterFile, edit);
+
+    /// <summary>All real files with one replaced by raw text (for syntax and structure errors).</summary>
+    public static Dictionary<string, string> FilesWithText(string file, string json)
+    {
+        Dictionary<string, string> files = RealFiles();
+        files[file] = json;
+        return files;
     }
 
     public static JsonObject Material(JsonObject root, int index) => root["materials"]![index]!.AsObject();

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "map": {
+    "widthCells": 128,
+    "depthCells": 128,
+    "cellSizeCm": 100
+  },
+  "valley": {
+    "valleyHalfWidthCells": 22,
+    "channelHalfWidthCells": 2,
+    "creekDropCm": 300,
+    "bedBaseCm": 1000,
+    "hillBaseCm": 1200,
+    "hillReliefCm": 700,
+    "hillDetailCm": 120,
+    "scouredInChannel": ["topsoil", "overburden"]
+  },
+  "digging": {
+    "debugEffortPerTick": 400
+  }
+}

@@ -16,6 +16,7 @@ public partial class Main : Node
     private const ulong DefaultSeed = 1849;
 
     private Simulation? _sim;
+    private MineWorld? _world;
     private TickClock _clock = null!;
     private RichTextLabel _hud = null!;
     private string _materialLines = "";
@@ -43,7 +44,10 @@ public partial class Main : Node
         {
             GameContent content = ContentLoader.LoadDirectory(DataDirectory());
             _materialLines = DescribeMaterials(content);
-            _sim = new Simulation(DefaultSeed, content);
+            _world = MineWorld.Create(DefaultSeed, content);
+            _sim = _world.Sim;
+            GD.Print($"World created: terrain {_world.GenerationTime.TotalMilliseconds:F0} ms, " +
+                $"water warm-up {_world.WarmUpTime.TotalMilliseconds:F0} ms ({content.Water.WarmupSteps} steps)");
         }
         catch (ContentLoadException ex)
         {
@@ -111,7 +115,7 @@ public partial class Main : Node
     private static string DescribeMaterials(GameContent content)
     {
         var text = new StringBuilder();
-        text.Append($"Materials  (materials.json v{content.MaterialsVersion}, fingerprint {content.Fingerprint:X16})\n");
+        text.Append($"Materials  (materials.json v{content.Versions.Materials}, fingerprint {content.Fingerprint:X16})\n");
         foreach (LayerDef layer in content.Layers)
         {
             MaterialDef m = layer.Material;
@@ -133,6 +137,15 @@ public partial class Main : Node
         Line($"Commands   {sim.CommandLog.Count} applied, {sim.PendingCommandCount} pending");
         Line($"Dropped    {_clock.DroppedTicks} ticks");
         Line($"Hash       {sim.StateHash():X16}");
+        if (_world is not null)
+        {
+            IReadOnlyWater water = _world.Water;
+            Line($"Terrain    {_world.Terrain.Width}x{_world.Terrain.Depth} cells, generated in {_world.GenerationTime.TotalMilliseconds:F0} ms");
+            // Depths are mm over one cell: 1 mm on a 1 m² cell is 1 L, so scale by the cell's area in m².
+            double cellAreaM2 = _world.Terrain.CellSizeCm * _world.Terrain.CellSizeCm / 10_000.0;
+            Line($"Water      {water.TotalMm * cellAreaM2 / 1000:F1} m³ on map, {water.DrainedMm * cellAreaM2 / 1000:F1} m³ drained " +
+                $"(warm-up {_world.WarmUpTime.TotalMilliseconds:F0} ms)");
+        }
         Line("");
         _text.Append(_materialLines);
         Line("");
