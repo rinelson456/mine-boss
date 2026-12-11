@@ -2,7 +2,7 @@
 
 **Master copy (since 2026-12-10):** this file is the source of truth for the spec. The Word document it was converted from is no longer updated.
 
-**Design documents:** [Tech tree and gold market](design/tech-tree.md) (eras, technologies, water rules, gold price model; decided 2026-12-11).
+**Design documents:** [Game design document](design/game-design.md) is the top-level design reference (what the game is and why: pillars, core loop, tech tree unlocks, pacing, company town, fun gates). [Tech tree and gold market](design/tech-tree.md) covers eras, technologies, water rules and the gold price model (decided 2026-12-11).
 
 Dec 3, 2026 · @Riley
 
@@ -118,7 +118,7 @@ See the [tech tree design](design/tech-tree.md#how-technology-interacts-with-wat
 
 ### Time and seasons
 
--   **TIM-01 (V1):** Game calendar with days and seasons; one in-game day is about 2 real minutes at 1x (to be tuned).
+-   **TIM-01 (V1):** Two clocks (decided 2026-12-11). The **work clock** drives sims, jobs, water and machines at the same steady, readable pace in every era. The **calendar** only moves the date (seasons, historical events, technology arrivals), at a speed set per era window: 1849–1853 placer, 1853–1860 hydraulic, 1860–1887 hard rock, 1887–1910 industrial, each sized to take about 11 hours of play at 1x. Sims never speed up because years pass faster. Wages, food and fuel are charged per work shift, not per calendar day, so a fast calendar can't bankrupt the player. Calendar paces are data. See [Pacing](design/game-design.md#pacing).
 
 -   **TIM-02 (V1):** Speed controls: pause, 1x, 2x, 3x. Players can issue orders while paused.
 
@@ -240,11 +240,11 @@ Money and labor are the two constraints on growth: every hire, tool and claim mu
 
 -   **ECO-03 (V1):** Camp store sells food, tools, lumber and supplies at inflated camp prices that move with demand.
 
--   **ECO-04 (V1):** Daily running costs (wages, food, upkeep) are charged automatically and shown in a ledger.
+-   **ECO-04 (V1):** Running costs (wages, food, fuel, upkeep) are charged automatically per work shift (TIM-01) and shown in a ledger.
 
 -   **ECO-05 (V1):** Ledger screen: income and expenses by category and by day, week and season.
 
--   **ECO-06 (V1):** Running out of money stops wages; unpaid workers quit. Bankruptcy is a fail state (optionally off in a sandbox mode).
+-   **ECO-06 (V1):** Running out of money stops wages; unpaid workers quit. What going broke means is set by a difficulty preset chosen at the start: **Prospector** (forgiving: a setback; sell equipment or claims and keep playing; rare disasters with warnings; generous prices and wages), **Boss** (standard: creditors take assets and you restart from your last claim with your skills and record; historical disaster frequency and values) or **Baron** (hardcore: bankruptcy ends the game; historical disasters with fewer warnings; tighter margins). Difficulty never changes the rules of terrain, water or gold. Presets are data.
 
 -   **ECO-07 (Later):** Loans, investors and shares in your company.
 
@@ -258,7 +258,7 @@ Money and labor are the two constraints on growth: every hire, tool and claim mu
 
 -   **LAB-02 (V1):** Each candidate shows skills, asking wage and a short description before hire.
 
--   **LAB-03 (V1):** Two pay types: daily wage, or a share of gold recovered (percentage).
+-   **LAB-03 (V1):** Two pay types: a wage per work shift (TIM-01), or a share of gold recovered (percentage).
 
 -   **LAB-04 (V1):** Workers can be fired; workers quit if unpaid, unfed or badly overworked.
 
@@ -267,6 +267,18 @@ Money and labor are the two constraints on growth: every hire, tool and claim mu
 -   **LAB-06 (Later):** Specialists (blacksmith, carpenter, timberman, mill hand) with skills only they have.
 
 -   **LAB-07 (Later):** Labor events: a new strike nearby pulls workers away; wage demands rise in booms.
+
+### Company town
+
+The late-game layer that turns the company into a place (see [The company town](design/game-design.md#the-company-town)). Kept light: no traffic simulation, zoning or individual citizens' lives. Builds on LAB-05 housing.
+
+-   **TWN-01 (Later):** Town stages: camp (tents and a cook fire; assay office, store and hiring hall stay off-map menus) → company camp (bunkhouses, cookhouse, company store, blacksmith) → company town (family houses, school, church, doctor, rail depot, power house).
+
+-   **TWN-02 (Later):** Housing and services decide who will work for you: skilled hands want cabins and a doctor, families want a school; specialists (LAB-06) only come where their services exist.
+
+-   **TWN-03 (Later):** The company store returns part of wages paid, with worker morale as the trade-off.
+
+-   **TWN-04 (Later):** The town is part of the machine: travel time between housing and work costs work time every shift, roads link them, and supplies arrive by wagon or rail.
 
 ### Claims and claim law
 
@@ -338,6 +350,8 @@ Because the player acts only through planning tools, the interface must make the
 
 -   **UI-18 (V1):** Tooltips on every number explaining where it comes from.
 
+-   **UI-21 (V1):** Tech tree screen (PRG-01, PRG-03): every node with its state (unlocked, affordable, waiting for its year, or waiting for prerequisites), its year, prerequisites and cost, and know-how per branch. Nodes whose year hasn't come show the year, so players can plan ahead.
+
 ### Onboarding
 
 -   **UI-19 (V1):** Guided first 20 to 30 minutes: find a spot, sample, stake a claim, dig, pan, sell, buy a rocker, hire your first worker.
@@ -346,13 +360,13 @@ Because the player acts only through planning tools, the interface must make the
 
 ## Progression and content
 
-Progress is gated by history, money, crew size and what the ground allows, not by an abstract research tree. Eras and maps are data, so the base game (1849 to about 1910, all four eras) can be extended later. Design: [tech tree and gold market](design/tech-tree.md).
+Technology is unlocked through a tech tree: history decides when each node can be unlocked, and the player decides which to unlock and when, paying know-how earned by running the operation plus money. Unlocked items still need money, crew and the right ground to build and run. Eras and maps are data, so the base game (1849 to about 1910, all four eras) can be extended later. Design: [Technology unlocks](design/game-design.md#technology-unlocks) and [tech tree and gold market](design/tech-tree.md).
 
--   **PRG-01 (V1):** Equipment becomes available at the camp store based on its historical availability year and on the player's operation (for example a sluice requires a claim with water access). Strict history: nothing is ever available before its real year, with no early unlocks by any means.
+-   **PRG-01 (V1):** Tech tree (decided 2026-12-11): one node per building or element (rocker, long tom, square-set timbering, stamp mill...); an era never unlocks a bundle. A node can be unlocked when (1) its historical year has arrived (strict history, no early unlocks; restrictions such as the 1884 debris ruling apply from their date), (2) its prerequisites are unlocked (a sluice needs the long tom), and (3) the player pays its cost in know-how and money. Unlocking is permanent for that game; building the item still costs money and needs its crew, water and ground. Nodes, years, prerequisites and costs are data. V1 content: the Placer and Water nodes the slice uses.
 
--   **PRG-02 (V1):** Milestones track the operation's growth (first ounce, first hire, first sluice, first 100 oz) for the tutorial and achievements.
+-   **PRG-02 (V1):** Milestones: goals with a historical flavour and a small reward, about 4–6 per era, grouped by era and company stage so they double as the tutorial. Rewards are modest (reputation, a better loan offer, a cheaper hire, a cosmetic town item, or a one-time know-how boost in their branch) and never gate technology. A **company record** tracks totals (gold produced, ground moved, people employed) and a timeline of key moments, shown as a newspaper-style summary at any time and when the game reaches 1910.
 
--   **PRG-03 (Later):** Eras as data: each technology, process, regulation and event has a strict historical availability year (and, where history requires, a withdrawal or restriction date such as the 1884 debris ruling); no early unlocks. Eras overlap in time. The base game ships all four: placer → hydraulic → hard rock → industrial.
+-   **PRG-03 (V1):** Know-how, the tech tree currency, is earned per branch by operating related machines: Placer (washing gravel), Water (moving water), Hard rock (digging underground), Milling (processing ore), Power (running powered machines), Company (employing and housing workers). Hiring a specialist or completing a milestone gives a one-time boost in its branch. V1 earns Placer and Water know-how; the other branches arrive with their eras (Later).
 
 -   **PRG-04 (Later):** Company stages: lone prospector → partnership → outfit → company, each unlocking management features (foremen, multiple sites, payroll).
 
@@ -362,7 +376,7 @@ Progress is gated by history, money, crew size and what the ground allows, not b
 
 -   **MAP-03 (Later):** Map selection screen with several districts (Mother Lode, Comstock, Black Hills, Idaho), each with its own geology and rules.
 
--   **MAP-04 (Later):** Sandbox settings: starting money, gold richness, economy difficulty, bankruptcy on or off.
+-   **MAP-04 (Later):** Sandbox options beside the difficulty presets (ECO-06): starting money, gold richness, disasters on or off.
 
 -   **BAL-01 (V1):** All tuning values (rates, prices, wages, recovery) live in data files and can be reloaded without restarting the game.
 
@@ -436,6 +450,16 @@ Build in this order: each milestone ends with something playable that tests one 
 
 8.  **Slice polish:** onboarding, seasons, events, settings, playtest telemetry, Steam demo build. Exit: a 60-minute demo that strangers finish.
 
+**Fun gates** (from the [game design document](design/game-design.md#scope-risks-and-the-fun-gates)): playable checkpoints where the game must prove a feeling before more is built on top of it.
+
+-   **Gate 1, reading the ground (after milestone 4):** is choosing where to dig, and seeing it pay off, satisfying? If not, rework clues, sampling and gold placement before building the economy.
+
+-   **Gate 2, the first machine (after milestone 6):** does a ditch-fed sluice with a crew feel like *the machine working*? If not, rework water, equipment feedback and readability before hiring and claims. This gate matters most.
+
+-   **Gate 3, the vertical slice (after milestone 8):** do strangers finish a 60-minute demo and want more? If not, fix the weakest loop before starting the hydraulic era.
+
+-   **Gate 4, the second era (after hydraulic mining):** does scaling up feel new, not just bigger numbers? If not, rethink era progression before hard rock.
+
 **Open decisions**
 
 -   [x] Engine: Godot 4 (C\#), decided 2026-12-10 by the milestone 1 spike (ARC-01).
@@ -446,7 +470,7 @@ Build in this order: each milestone ends with something playable that tests one 
 
 -   [ ] Map scale and grid resolution for V1.
 
--   [ ] Time scale: real minutes per in-game day, and how long a season lasts.
+-   [x] Time scale: two clocks, with calendar speed set per era window so each era takes about 11 hours at 1x, decided 2026-12-11 (TIM-01). Still to tune in milestone 3: real minutes per work shift.
 
 -   [ ] Final title and art direction.
 

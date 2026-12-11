@@ -4,7 +4,7 @@ Dec 11, 2026 · @Riley
 
 ## How progression works
 
-Technology is unlocked by history and earned by the operation: an item appears when its era has arrived and the player's claim can actually use it. There is no abstract research tree with points to spend.
+Technology is unlocked by history and earned by the operation. How unlocking works (one tech tree node per building or element, gated by its historical year, its prerequisites, and a cost in know-how and money) is defined in the [Technology unlocks](game-design.md#technology-unlocks) section of the game design document, which replaces this document's earlier "no abstract research tree" rule. The gates below still decide whether an unlocked item can actually be built and run.
 
 **Five rules for every technology**
 

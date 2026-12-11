@@ -4,14 +4,18 @@ Mine Boss is a serious, historically grounded mining management sim. The player 
 prospector in 1849 and grows into a mining company by about 1910. The player never controls an avatar: they
 designate work, design the mine and manage people; sims carry out the work.
 
+The top-level design reference is `docs/design/game-design.md` (what the game is and why: pillars, core loop, tech
+tree unlocks, pacing, fun gates); `docs/design/tech-tree.md` covers technologies by era and the gold market.
 The full spec is `docs/requirements.md`. Requirement IDs (ARC-02, WAT-03, ...) come from it. The task list lives in
 the Mine Boss Project Tracker sheet. Reference requirement IDs in commit messages and PR descriptions.
 
 ## Current phase
 
-Milestone 2: simulation core. Fixed tick, commands, save/load, debug overlay (ARC-02 to ARC-07, DEV-01).
-Exit test: save, reload, and get identical results.
-Decided in milestone 1: engine Godot 4 (C#) (ARC-01); view is 3D terrain (UI-01).
+Milestone 3: one sim, one job. Sim, job queue, pathfinding, dig and pan designations (SIM, JOB-01 to JOB-06,
+PTH-01 to PTH-03). Exit: the prospector digs a designated pit and pans it.
+Time uses two clocks (TIM-01): sims and jobs run on the steady work clock; the calendar only moves the date.
+Done: milestone 1 (engine Godot 4 C#, ARC-01; 3D terrain view, UI-01) and milestone 2 (simulation core,
+ARC-02 to ARC-07, DEV-01).
 Spike code lives in `spikes/` and is throwaway. Do not build production systems in `spikes/`.
 
 ## Architecture rules (do not break these)
