@@ -50,4 +50,6 @@ Spike code lives in `spikes/` and is throwaway. Do not build production systems 
 ## Out of scope for V1
 
 Multiplayer, underground/hard-rock mining, hydraulic mining, buildable towns, combat, consoles.
+This is V1 only, not never: hydraulic, hard-rock and underground mining ship in the full game (all four eras;
+see `docs/design/tech-tree.md`).
 Keep the architecture open to them (especially commands, ARC-04), but do not build them.

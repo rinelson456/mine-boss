@@ -2,6 +2,8 @@
 
 **Master copy (since 2026-12-10):** this file is the source of truth for the spec. The Word document it was converted from is no longer updated.
 
+**Design documents:** [Tech tree and gold market](design/tech-tree.md) (eras, technologies, water rules, gold price model; decided 2026-12-11).
+
 Dec 3, 2026 · @Riley
 
 ## Overview
@@ -22,9 +24,11 @@ Mine Boss is a serious, historically grounded mining management sim: the player 
 
 -   **V1:** needed for the vertical slice (one creek valley, solo prospector through a small sluice crew).
 
--   **Later:** needed for the full game; the architecture must allow it, but it is not built for V1.
+-   **Later:** needed for the full game; the architecture must allow it, but it is not built for V1. Later items ship in the full game, which includes all four eras (placer, hydraulic, hard rock, industrial).
 
-**Out of scope for V1:** multiplayer, underground and hard-rock mining, hydraulic mining, towns as a buildable system, combat, consoles.
+**Out of scope for V1:** multiplayer, underground and hard-rock mining, hydraulic mining, towns as a buildable system, combat, consoles. This is V1 only: hydraulic, hard-rock and underground mining ship in the full game.
+
+**Out of scope for the full game:** chemical pollution from mercury and cyanide. Both are modelled only as costs and recovery upgrades; water quality covers sediment only (WAT-11).
 
 ## Architecture and technical foundations
 
@@ -103,6 +107,14 @@ Terrain, geology and water are the three systems the rest of the game depends on
 -   **WAT-07 (Later):** Water rights: other claims upstream and downstream compete for flow.
 
 -   **WAT-08 (Later):** Pumps for underground workings.
+
+-   **WAT-09 (Later):** Head and pressure: water dropped from a higher point delivers pressure to monitors and turbines, computed from the height difference along a pipe or penstock. Monitor cutting rate and turbine power scale with head and flow.
+
+-   **WAT-10 (V1):** Groundwater: a water table under the terrain. Workings dug below it take on seepage and flood unless pumped or drained (needed by WAT-05; underground workings use the same model later).
+
+-   **WAT-11 (Later):** Sediment transport: water carries debris and tailings, deposits it where flow slows and raises creek beds over time (TER-04 extended to water). Water quality is clean or muddy, from sediment only; downstream claims and farms react to debris.
+
+See the [tech tree design](design/tech-tree.md#how-technology-interacts-with-water) for what each technology draws, returns and adds.
 
 ### Time and seasons
 
@@ -224,7 +236,7 @@ Money and labor are the two constraints on growth: every hire, tool and claim mu
 
 -   **ECO-01 (V1):** A single currency (dollars) plus a gold inventory measured in troy ounces.
 
--   **ECO-02 (V1):** Assay office in town buys gold at a price below the official rate, with a discount that depends on purity.
+-   **ECO-02 (V1):** Gold sells at the fixed official price of $20.67 per troy ounce (historical, 1837–1933) times fineness times (1 − local discount). The official price never changes and there is no free-market mode. The local discount is data-driven and depends on fineness handling, the buyer, distance to the nearest assayer or mint, and coin shortages. V1 buyer: the assay office in town.
 
 -   **ECO-03 (V1):** Camp store sells food, tools, lumber and supplies at inflated camp prices that move with demand.
 
@@ -236,7 +248,7 @@ Money and labor are the two constraints on growth: every hire, tool and claim mu
 
 -   **ECO-07 (Later):** Loans, investors and shares in your company.
 
--   **ECO-08 (Later):** Commodity prices that change over time and events (silver, copper).
+-   **ECO-08 (Later):** Dynamic local discount over time: large in 1849, shrinking as the district matures (buyers, assay offices, banks, coin), jumping during coin shortages and panics. Buyer choice: camp trader (instant, worst rate), assay office (fair, takes a fee) or shipping to San Francisco (best rate, weeks, risk of loss); later, bars instead of dust. Greenback era (1862–1879): Eastern supply prices float against gold. Gold's official price stays fixed; other commodity prices (silver, copper) change over time and events for later maps.
 
 -   **ECO-09 (Later):** Owning supply lines: your own store, freight, sawmill.
 
@@ -288,7 +300,7 @@ Because the player acts only through planning tools, the interface must make the
 
 -   **UI-02 (V1):** Click any sim, structure or terrain cell to open an info panel.
 
--   **UI-03 (Later):** Cross-section view for underground workings.
+-   **UI-03 (Later):** Cut-away 3D for underground workings: the terrain is cut away so shafts, drifts and stopes are seen in the same 3D view. No separate cross-section view (decided 2026-12-11).
 
 ### Designation and build tools
 
@@ -334,13 +346,13 @@ Because the player acts only through planning tools, the interface must make the
 
 ## Progression and content
 
-Progress is gated by money, crew size and what the ground allows, not by an abstract tech tree. Eras and maps are data, so the base game (1849 to about 1910) can be extended later.
+Progress is gated by history, money, crew size and what the ground allows, not by an abstract research tree. Eras and maps are data, so the base game (1849 to about 1910, all four eras) can be extended later. Design: [tech tree and gold market](design/tech-tree.md).
 
--   **PRG-01 (V1):** Equipment becomes available at the camp store based on era and on the player's operation (for example a sluice requires a claim with water access).
+-   **PRG-01 (V1):** Equipment becomes available at the camp store based on its historical availability year and on the player's operation (for example a sluice requires a claim with water access). Strict history: nothing is ever available before its real year, with no early unlocks by any means.
 
 -   **PRG-02 (V1):** Milestones track the operation's growth (first ounce, first hire, first sluice, first 100 oz) for the tutorial and achievements.
 
--   **PRG-03 (Later):** Eras as data: each era unlocks tools, machines, processes, regulations and events. Base game: placer → hydraulic → hard rock → industrial.
+-   **PRG-03 (Later):** Eras as data: each technology, process, regulation and event has a strict historical availability year (and, where history requires, a withdrawal or restriction date such as the 1884 debris ruling); no early unlocks. Eras overlap in time. The base game ships all four: placer → hydraulic → hard rock → industrial.
 
 -   **PRG-04 (Later):** Company stages: lone prospector → partnership → outfit → company, each unlocking management features (foremen, multiple sites, payroll).
 
