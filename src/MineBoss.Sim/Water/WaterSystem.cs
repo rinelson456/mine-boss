@@ -68,6 +68,16 @@ public sealed class WaterSystem : ISimSystem, IReadOnlyWater
 
     public int DepthMm(int x, int z) => _depthMm[z * _width + x];
 
+    public int FlowMm(int x, int z, WaterPipe pipe)
+    {
+        if ((uint)pipe >= Pipes)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pipe));
+        }
+
+        return _flowMm[(z * _width + x) * Pipes + (int)pipe];
+    }
+
     /// <summary>Runs after digging, so a cell dug this tick already changes flow this tick.</summary>
     public void Step(SimWorld world)
     {

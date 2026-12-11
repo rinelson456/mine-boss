@@ -14,6 +14,7 @@ public sealed class MineWorld
         Sim = sim;
         Terrain = sim.World.System<TerrainSystem>();
         Water = sim.World.System<WaterSystem>();
+        DigOrders = new DigOrderReader(sim.World.Entities.Store<DigOrder>());
         DebugDigger = debugDigger;
     }
 
@@ -26,6 +27,9 @@ public sealed class MineWorld
     public IReadOnlyTerrain Terrain { get; }
 
     public IReadOnlyWater Water { get; }
+
+    /// <summary>Open dig orders, read-only, for the debug overlay.</summary>
+    public IReadOnlyDigOrders DigOrders { get; }
 
     /// <summary>The effort source for debug digging until workers exist (milestone 3).</summary>
     public EntityId DebugDigger { get; }

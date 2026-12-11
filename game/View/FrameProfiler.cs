@@ -13,6 +13,7 @@ public enum ProfileSection
     WaterMesh,      // view: per-frame water chunk rebuilds
     Picking,        // view: mouse-ray march over the height grid (stands in for collision)
     Hud,
+    Overlay,        // view: debug overlay (dig order outlines, heatmap texture, state hash)
 }
 
 // Per-frame timings of the dig path, collected in windows so runs can be compared.

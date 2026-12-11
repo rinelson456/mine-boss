@@ -25,6 +25,13 @@ public partial class Main : Node3D
 
     private const string BenchmarkFlag = "--dig-benchmark";
     private const string SaveLoadCheckFlag = "--save-load-check";
+    // Start with the debug overlay shown, optionally with its heatmap. For --dig-benchmark the heavier case is
+    // the overlay without the heatmap: the heatmap hides the water, so water meshes aren't rebuilt.
+    private const string OverlayFlag = "--debug-overlay";
+    private const string HeatmapFlag = "--heatmap";
+
+    // The overlay's state hash is recomputed at most this often, so it never becomes a per-frame cost.
+    private const double HashIntervalSeconds = 0.25;
     private const string QuickSaveFile = "quicksave.mbsave";
 
     private GameContent _content = null!;
@@ -35,6 +42,10 @@ public partial class Main : Node3D
     private TerrainView _terrainView = null!;
     private WaterView _waterView = null!;
     private GameHud _hud = null!;
+    private DebugOverlay _overlay = null!;
+    private ulong _overlayHash;
+    private long _overlayHashTick = -1;
+    private double _sinceHash = double.MaxValue;
     private bool _ready;
 
     public override void _Ready()
@@ -79,6 +90,10 @@ public partial class Main : Node3D
         _camera.Setup(new Vector3(extentX / 2, 10f, extentZ / 2), new Vector3(0, 10f, 0), new Vector3(extentX, 10f, extentZ));
         _camera.MakeCurrent();
 
+        _overlay = new DebugOverlay();
+        AddChild(_overlay);
+        _overlay.Setup(_palette);
+
         BuildWorldViews();
 
         _hud = new GameHud();
@@ -89,6 +104,12 @@ public partial class Main : Node3D
 
         _ready = true;
         string[] args = OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToArray();
+        if (args.Contains(OverlayFlag))
+        {
+            _overlay.SetShown(true);
+            _overlay.SetHeatmap(args.Contains(HeatmapFlag));
+        }
+
         if (args.Contains(BenchmarkFlag))
         {
             StartBenchmark();
@@ -154,9 +175,31 @@ public partial class Main : Node3D
         }
 
         // Fraction of the way to the next tick, so water moves every frame rather than 10 times a second.
-        using (FrameProfiler.Measure(ProfileSection.WaterMesh))
+        // Hidden while the overlay's heatmap is on; it still takes each tick's snapshot in OnTick.
+        if (_waterView.Visible)
         {
-            _waterView.Render((float)_clock.Alpha);
+            using (FrameProfiler.Measure(ProfileSection.WaterMesh))
+            {
+                _waterView.Render((float)_clock.Alpha);
+            }
+        }
+
+        using (FrameProfiler.Measure(ProfileSection.Overlay))
+        {
+            if (_overlay.Shown)
+            {
+                _sinceHash += delta;
+                // Hash on a frame with no tick where possible, for the same reason the overlay defers its redraws.
+                bool due = _sinceHash >= HashIntervalSeconds && (ticks == 0 || _sinceHash >= 4 * HashIntervalSeconds);
+                if (sim.Tick != _overlayHashTick && due)
+                {
+                    _overlayHash = sim.StateHash();
+                    _overlayHashTick = sim.Tick;
+                    _sinceHash = 0;
+                }
+
+                _overlay.Refresh(new OverlayState(sim.Tick, _overlayHash, _overlayHashTick, ticks == 0));
+            }
         }
 
         using (FrameProfiler.Measure(ProfileSection.Hud))
@@ -207,6 +250,9 @@ public partial class Main : Node3D
         _waterView = new WaterView();
         AddChild(_waterView);
         _waterView.Setup(_world.Terrain, _world.Water);
+
+        _overlay.Bind(_world.Terrain, _world.Water, _world.DigOrders, _terrainView, _waterView);
+        _overlayHashTick = -1;
     }
 
     // Input runs between frames, never inside a tick, so the sim is always between ticks here (ARC-07).

@@ -103,6 +103,14 @@ public partial class TerrainView : Node3D
         AddChild(_cursor);
     }
 
+    /// <summary>Debug overlay: colour the ground by water depth from <paramref name="depthMetres"/>, or null to turn it off.</summary>
+    public void SetWaterHeatmap(Texture2D? depthMetres, float maxMetres)
+    {
+        _material.SetShaderParameter("heatmap_mode", depthMetres is not null);
+        _material.SetShaderParameter("water_depth_m", depthMetres!);
+        _material.SetShaderParameter("heatmap_max_m", maxMetres);
+    }
+
     public void SetStrataColoring(bool on)
     {
         StrataColoring = on;
