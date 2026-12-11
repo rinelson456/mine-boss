@@ -1,0 +1,14 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <!-- The Godot view layer. All game state lives in MineBoss.Sim; this project only reads it
+       and sends commands (CLAUDE.md architecture rules 1 and 3). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>MineBoss.Game</RootNamespace>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\src\MineBoss.Sim\MineBoss.Sim.csproj" />
+  </ItemGroup>
+</Project>

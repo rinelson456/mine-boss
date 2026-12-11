@@ -1,0 +1,54 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{2CFDAB06-D6D5-4D37-8563-EBF17E2F1226}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MineBoss.Sim", "src\MineBoss.Sim\MineBoss.Sim.csproj", "{16093AC2-6E48-4723-BB1D-E13D1431915B}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{8C391840-C907-4FA2-8999-B94F5C005C51}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MineBoss.Sim.Tests", "tests\MineBoss.Sim.Tests\MineBoss.Sim.Tests.csproj", "{1A49013C-2078-4AF8-9866-78169E6EB250}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MineBoss", "game\MineBoss.csproj", "{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+		ExportDebug|Any CPU = ExportDebug|Any CPU
+		ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.ExportDebug|Any CPU.Build.0 = Debug|Any CPU
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.ExportRelease|Any CPU.ActiveCfg = Release|Any CPU
+		{16093AC2-6E48-4723-BB1D-E13D1431915B}.ExportRelease|Any CPU.Build.0 = Release|Any CPU
+		{1A49013C-2078-4AF8-9866-78169E6EB250}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A49013C-2078-4AF8-9866-78169E6EB250}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1A49013C-2078-4AF8-9866-78169E6EB250}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1A49013C-2078-4AF8-9866-78169E6EB250}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1A49013C-2078-4AF8-9866-78169E6EB250}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A49013C-2078-4AF8-9866-78169E6EB250}.ExportRelease|Any CPU.ActiveCfg = Debug|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.Release|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.Release|Any CPU.Build.0 = ExportRelease|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{6ABCE769-31B5-48EC-9FD6-A1A3297C50A0}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{16093AC2-6E48-4723-BB1D-E13D1431915B} = {2CFDAB06-D6D5-4D37-8563-EBF17E2F1226}
+		{1A49013C-2078-4AF8-9866-78169E6EB250} = {8C391840-C907-4FA2-8999-B94F5C005C51}
+	EndGlobalSection
+EndGlobal
