@@ -13,7 +13,7 @@ public sealed class TerrainSystem : ISimSystem, IReadOnlyTerrain
     private readonly int[] _bedrockTopCm;
     private readonly int[] _thicknessCm; // [cell * _looseLayers + layer]
     private readonly long[] _removedCm3;  // per loose layer
-    private readonly int[] _creekCenterZ;
+    private readonly int[] _creekCenterZ; // generation output the view reads; saved, but not sim-relevant so not hashed
 
     // Derived from the columns, so left out of the hash: surface heights, kept because summing
     // every layer on every read was a hot spot in the spike.
@@ -184,6 +184,58 @@ public sealed class TerrainSystem : ISimSystem, IReadOnlyTerrain
         hasher.AddAll(_bedrockTopCm);
         hasher.AddAll(_thicknessCm);
         hasher.AddAll(_removedCm3);
+    }
+
+    public void WriteState(SaveWriter writer)
+    {
+        writer.Write(Width);
+        writer.Write(Depth);
+        writer.Write(_bedrockTopCm);
+        writer.Write(_thicknessCm);
+        writer.Write(_removedCm3);
+        writer.Write(_creekCenterZ);
+    }
+
+    /// <summary>Loads the columns and the removed-material ledger, then rebuilds surface heights from them.</summary>
+    public void ReadState(SaveReader reader)
+    {
+        int width = reader.ReadInt();
+        int depth = reader.ReadInt();
+        if (width != Width || depth != Depth)
+        {
+            throw new SaveLoadException($"The save's map is {width}x{depth} cells; this map is {Width}x{Depth}.");
+        }
+
+        reader.ReadInto(_bedrockTopCm, "bedrock heights");
+        reader.ReadInto(_thicknessCm, "layer thicknesses");
+        reader.ReadInto(_removedCm3, "removed material");
+        reader.ReadInto(_creekCenterZ, "creek centre line");
+
+        for (int cell = 0; cell < _surfaceCm.Length; cell++)
+        {
+            int surface = _bedrockTopCm[cell];
+            for (int layer = 0; layer < _looseLayers; layer++)
+            {
+                int thickness = _thicknessCm[cell * _looseLayers + layer];
+                if (thickness < 0)
+                {
+                    throw SaveReader.Corrupt($"negative layer thickness at cell {cell}");
+                }
+
+                surface += thickness;
+            }
+
+            _surfaceCm[cell] = surface;
+        }
+
+        // The changed set only tells readers what to refresh after a tick; a loaded view rebuilds everything.
+        foreach (int cell in _changed)
+        {
+            _changedFlag[cell] = false;
+        }
+
+        _changed.Clear();
+        _changedSorted = true;
     }
 
     private void MarkChanged(int cell)

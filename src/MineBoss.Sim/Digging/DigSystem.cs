@@ -56,8 +56,16 @@ public sealed class DigSystem : ISimSystem
         }
     }
 
-    // State lives in DigOrder and DigEffortSource components.
+    // State lives in DigOrder and DigEffortSource components; the dictionary and list are per-tick scratch.
     public void AppendHash(StateHasher hasher)
+    {
+    }
+
+    public void WriteState(SaveWriter writer)
+    {
+    }
+
+    public void ReadState(SaveReader reader)
     {
     }
 }

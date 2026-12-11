@@ -24,6 +24,24 @@ public struct DigOrder : IComponent
         hasher.Add(EffortCarry);
         hasher.Add(Source.Value);
     }
+
+    public readonly void Write(SaveWriter writer)
+    {
+        writer.Write(X);
+        writer.Write(Z);
+        writer.Write(RemainingCm);
+        writer.Write(EffortCarry);
+        writer.Write(Source.Value);
+    }
+
+    public void Read(SaveReader reader)
+    {
+        X = reader.ReadInt();
+        Z = reader.ReadInt();
+        RemainingCm = reader.ReadInt();
+        EffortCarry = reader.ReadInt();
+        Source = new EntityId(reader.ReadInt());
+    }
 }
 
 /// <summary>
@@ -36,4 +54,8 @@ public struct DigEffortSource : IComponent
     public int EffortPerTick;
 
     public readonly void AppendHash(StateHasher hasher) => hasher.Add(EffortPerTick);
+
+    public readonly void Write(SaveWriter writer) => writer.Write(EffortPerTick);
+
+    public void Read(SaveReader reader) => EffortPerTick = reader.ReadInt();
 }

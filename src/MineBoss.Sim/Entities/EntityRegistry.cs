@@ -162,6 +162,68 @@ public sealed partial class EntityRegistry
         }
     }
 
+    internal void WriteState(SaveWriter writer)
+    {
+        writer.Write(_nextId);
+        writer.Write(_alive.Count);
+        foreach (int id in _alive)
+        {
+            writer.Write(id);
+        }
+
+        writer.Write(_stores.Count);
+        foreach (IComponentStore store in _stores)
+        {
+            store.WriteState(writer);
+        }
+    }
+
+    /// <summary>
+    /// Replaces every entity and component with the saved ones. Only on a fresh registry with its
+    /// component types registered (in the same order and under the same names as when it was saved).
+    /// </summary>
+    internal void ReadState(SaveReader reader)
+    {
+        if (_nextId != 1 || _alive.Count != 0)
+        {
+            throw new InvalidOperationException("Load entities into a fresh registry only.");
+        }
+
+        int nextId = reader.ReadInt();
+        int aliveCount = reader.ReadCount(4);
+        var alive = new List<int>(aliveCount);
+        for (int i = 0; i < aliveCount; i++)
+        {
+            int id = reader.ReadInt();
+            if (id < 1 || id >= nextId || (i > 0 && id <= alive[^1]))
+            {
+                throw SaveReader.Corrupt($"entity id {id} is out of order or out of range");
+            }
+
+            alive.Add(id);
+        }
+
+        int storeCount = reader.ReadCount();
+        if (storeCount != _stores.Count)
+        {
+            throw new SaveLoadException($"The save has {storeCount} component types; this version of the game has {_stores.Count}.");
+        }
+
+        _nextId = nextId;
+        _alive.AddRange(alive);
+        _aliveVersion++;
+        foreach (IComponentStore store in _stores)
+        {
+            string name = reader.ReadString();
+            if (name != store.Name)
+            {
+                throw new SaveLoadException($"The save has '{name}' components where this version of the game has '{store.Name}'.");
+            }
+
+            store.ReadState(reader, id => _alive.BinarySearch(id) >= 0);
+        }
+    }
+
     [GeneratedRegex("^[a-z][a-z0-9_]*$")]
     private static partial Regex StoreName();
 }

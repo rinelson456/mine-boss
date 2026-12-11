@@ -54,4 +54,12 @@ public sealed class WalkerSystem : ISimSystem
     public void AppendHash(StateHasher hasher)
     {
     }
+
+    public void WriteState(SaveWriter writer)
+    {
+    }
+
+    public void ReadState(SaveReader reader)
+    {
+    }
 }

@@ -47,6 +47,46 @@ public sealed class CommandQueue
 
         _pending.RemoveRange(0, count);
     }
+
+    internal void WriteState(SaveWriter writer, CommandCodecs codecs)
+    {
+        writer.Write(_nextSequence);
+        writer.Write(_pending.Count);
+        foreach (ScheduledCommand scheduled in _pending)
+        {
+            writer.Write(scheduled.Tick);
+            writer.Write(scheduled.Sequence);
+            codecs.Write(scheduled.Command, writer);
+        }
+    }
+
+    /// <summary>Replaces the queue with the saved one, keeping sequence numbers so later commands sort the same.</summary>
+    internal void ReadState(SaveReader reader, CommandCodecs codecs, long currentTick)
+    {
+        long nextSequence = reader.ReadLong();
+        int count = reader.ReadCount();
+        var pending = new List<ScheduledCommand>(count);
+        for (int i = 0; i < count; i++)
+        {
+            long tick = reader.ReadLong();
+            long sequence = reader.ReadLong();
+            ISimCommand command = codecs.Read(reader);
+            ScheduledCommand? previous = pending.Count > 0 ? pending[^1] : null;
+            bool ordered = previous is null
+                || previous.Value.Tick < tick
+                || (previous.Value.Tick == tick && previous.Value.Sequence < sequence);
+            if (tick < currentTick || sequence < 0 || sequence >= nextSequence || !ordered)
+            {
+                throw SaveReader.Corrupt($"pending command {i} is out of order");
+            }
+
+            pending.Add(new ScheduledCommand(tick, sequence, command));
+        }
+
+        _pending.Clear();
+        _pending.AddRange(pending);
+        _nextSequence = nextSequence;
+    }
 }
 
 public readonly record struct ScheduledCommand(long Tick, long Sequence, ISimCommand Command);

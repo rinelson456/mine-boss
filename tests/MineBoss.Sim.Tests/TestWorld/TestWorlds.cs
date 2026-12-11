@@ -9,7 +9,14 @@ public static class TestWorlds
 
     public static Simulation Create(ulong seed) => Create(seed, TestContent.Real);
 
-    public static Simulation Create(ulong seed, GameContent content)
+    /// <summary>Save names for the walker world's commands.</summary>
+    public static CommandCodecs Commands { get; } = new CommandCodecs()
+        .Register<SetWalkerTargetCommand>("set_walker_target", SetWalkerTargetCommand.Write, SetWalkerTargetCommand.Read)
+        .Register<HireWalkerCommand>("hire_walker", HireWalkerCommand.Write, HireWalkerCommand.Read)
+        .Register<DismissWalkerCommand>("dismiss_walker", DismissWalkerCommand.Write, DismissWalkerCommand.Read);
+
+    /// <summary>Components and systems only, no walkers: what a save is loaded into.</summary>
+    public static Simulation CreateEmpty(ulong seed, GameContent content)
     {
         var sim = new Simulation(seed, content);
         EntityRegistry entities = sim.World.Entities;
@@ -19,6 +26,13 @@ public static class TestWorlds
 
         sim.AddSystem(new WalkerSystem(sim.World.Random, MapSize));
         sim.AddSystem(new GoldFindSystem(sim.World.Random));
+        return sim;
+    }
+
+    public static Simulation Create(ulong seed, GameContent content)
+    {
+        Simulation sim = CreateEmpty(seed, content);
+        EntityRegistry entities = sim.World.Entities;
 
         SimRandom spawn = sim.World.Random.Get("walker-spawn");
         for (int i = 0; i < WalkerCount; i++)

@@ -38,6 +38,8 @@ public partial class GameHud : CanvasLayer
     private RichTextLabel _label = null!;
     private Button[] _speedButtons = null!;
     private readonly StringBuilder _text = new();
+    private Label _message = null!;
+    private double _messageSeconds;
     private int _speed = 1;
     private int _resumeSpeed = 1;
 
@@ -45,12 +47,10 @@ public partial class GameHud : CanvasLayer
 
     public void Setup(IReadOnlyTerrain terrain, IReadOnlyWater water, LayerPalette palette, int debugRadius, int debugDepthCm)
     {
-        _terrain = terrain;
-        _water = water;
+        Bind(terrain, water);
         _palette = palette;
         _debugRadius = debugRadius;
         _debugDepthCm = debugDepthCm;
-        _cellAreaM2 = terrain.CellSizeCm * terrain.CellSizeCm / 10_000.0;
 
         var root = new VBoxContainer { Position = new Vector2(12, 10) };
         AddChild(root);
@@ -92,6 +92,43 @@ public partial class GameHud : CanvasLayer
         _label.AddThemeConstantOverride("outline_size", 5);
         _label.AddThemeColorOverride("font_outline_color", Colors.Black);
         root.AddChild(_label);
+
+        // Save/load results: bottom-left, above everything, fading after a few seconds.
+        _message = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _message.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
+        _message.OffsetLeft = 12;
+        _message.OffsetTop = -44;
+        _message.OffsetBottom = -12;
+        _message.AddThemeFontSizeOverride("font_size", 20);
+        _message.AddThemeConstantOverride("outline_size", 6);
+        _message.AddThemeColorOverride("font_outline_color", Colors.Black);
+        AddChild(_message);
+    }
+
+    /// <summary>Points the read-outs at a world's terrain and water; called again after a load.</summary>
+    public void Bind(IReadOnlyTerrain terrain, IReadOnlyWater water)
+    {
+        _terrain = terrain;
+        _water = water;
+        _cellAreaM2 = terrain.CellSizeCm * terrain.CellSizeCm / 10_000.0;
+    }
+
+    /// <summary>A short message for the player (quick save, quick load), shown for a few seconds.</summary>
+    public void ShowMessage(string text, bool error = false)
+    {
+        _message.Text = text;
+        _message.AddThemeColorOverride("font_color", error ? new Color(1f, 0.42f, 0.42f) : new Color(0.75f, 1f, 0.7f));
+        _message.Visible = true;
+        _messageSeconds = error ? 8 : 3;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_messageSeconds > 0)
+        {
+            _messageSeconds -= delta;
+            _message.Visible = _messageSeconds > 0;
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -139,7 +176,7 @@ public partial class GameHud : CanvasLayer
         }
 
         _text.Clear();
-        Line("RMB-drag rotate   MMB-drag/WASD pan   Wheel zoom   Space pause   1-4 speed");
+        Line("RMB-drag rotate   MMB-drag/WASD pan   Wheel zoom   Space pause   1-4 speed   F6 quick save   F9 quick load");
         Line($"[color={DebugColor}]DEBUG DIG[/color]  LMB: radius {_debugRadius}, {_debugDepthCm} cm, repeats each second while held; " +
              $"debug auto-digger effort. Dev tool, not gameplay.   Open dig orders: {state.OpenDigOrders}");
         Line($"Colour (C): {(state.StrataColoring ? "layer at each point's depth" : "exposed layer per cell")}");

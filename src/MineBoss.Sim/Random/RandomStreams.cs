@@ -50,6 +50,44 @@ public sealed class RandomStreams
         }
     }
 
+    internal void WriteState(SaveWriter writer)
+    {
+        writer.Write(_streams.Count);
+        foreach (KeyValuePair<string, SimRandom> pair in _streams)
+        {
+            writer.Write(pair.Key);
+            RandomState state = pair.Value.State;
+            writer.Write(state.State);
+            writer.Write(state.Increment);
+        }
+    }
+
+    /// <summary>
+    /// Restores every saved stream. Streams are restored in place (created if the save has one this world
+    /// hasn't asked for yet), because systems keep references to their streams from construction.
+    /// </summary>
+    internal void ReadState(SaveReader reader)
+    {
+        int count = reader.ReadCount();
+        for (int i = 0; i < count; i++)
+        {
+            string name = reader.ReadString();
+            var state = new RandomState(reader.ReadULong(), reader.ReadULong());
+            if (string.IsNullOrEmpty(name))
+            {
+                throw SaveReader.Corrupt("random stream with no name");
+            }
+
+            Get(name).Restore(state);
+        }
+
+        if (_streams.Count != count)
+        {
+            string missing = string.Join(", ", _streams.Keys);
+            throw new SaveLoadException($"The save's random streams don't match this version of the game (this version has: {missing}).");
+        }
+    }
+
     private static ulong SplitMix64(ulong x)
     {
         unchecked

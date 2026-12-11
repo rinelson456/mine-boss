@@ -21,6 +21,16 @@ public sealed record SetWalkerTargetCommand(EntityId Walker, int X, int Z) : ISi
         world.Entities.Add(Walker, new WalkTarget(X, Z));
         return CommandResult.Ok;
     }
+
+    public static void Write(SetWalkerTargetCommand command, SaveWriter writer)
+    {
+        writer.Write(command.Walker.Value);
+        writer.Write(command.X);
+        writer.Write(command.Z);
+    }
+
+    public static SetWalkerTargetCommand Read(SaveReader reader) =>
+        new(new EntityId(reader.ReadInt()), reader.ReadInt(), reader.ReadInt());
 }
 
 /// <summary>Test-only command: a new walker arrives at a cell. Exercises entity creation mid-game.</summary>
@@ -38,6 +48,14 @@ public sealed record HireWalkerCommand(int X, int Z) : ISimCommand
         world.Entities.Add(walker, new GoldPouch());
         return CommandResult.Ok;
     }
+
+    public static void Write(HireWalkerCommand command, SaveWriter writer)
+    {
+        writer.Write(command.X);
+        writer.Write(command.Z);
+    }
+
+    public static HireWalkerCommand Read(SaveReader reader) => new(reader.ReadInt(), reader.ReadInt());
 }
 
 /// <summary>Test-only command: a walker leaves. Exercises entity destruction mid-game.</summary>
@@ -53,4 +71,8 @@ public sealed record DismissWalkerCommand(EntityId Walker) : ISimCommand
         world.Entities.Destroy(Walker);
         return CommandResult.Ok;
     }
+
+    public static void Write(DismissWalkerCommand command, SaveWriter writer) => writer.Write(command.Walker.Value);
+
+    public static DismissWalkerCommand Read(SaveReader reader) => new(new EntityId(reader.ReadInt()));
 }

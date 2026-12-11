@@ -30,6 +30,10 @@ public sealed class ProbeSystem : ISimSystem
     {
         hasher.Add(Value);
     }
+
+    public void WriteState(SaveWriter writer) => writer.Write(Value);
+
+    public void ReadState(SaveReader reader) => Value = reader.ReadInt();
 }
 
 /// <summary>Sets a probe's value and logs that it ran. Rejects negative values.</summary>

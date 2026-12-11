@@ -24,7 +24,12 @@ public partial class Main : Node3D
     private const int DebugDigDepthCm = 50;
 
     private const string BenchmarkFlag = "--dig-benchmark";
+    private const string SaveLoadCheckFlag = "--save-load-check";
+    private const string QuickSaveFile = "quicksave.mbsave";
 
+    private GameContent _content = null!;
+    private LayerPalette _palette = null!;
+    private OrbitCamera _camera = null!;
     private MineWorld _world = null!;
     private TickClock _clock = null!;
     private TerrainView _terrainView = null!;
@@ -47,12 +52,13 @@ public partial class Main : Node3D
             return;
         }
 
+        _content = content;
         _world = MineWorld.Create(DefaultSeed, content);
         GD.Print($"World created: terrain {_world.GenerationTime.TotalMilliseconds:F0} ms, " +
             $"water warm-up {_world.WarmUpTime.TotalMilliseconds:F0} ms ({content.Water.WarmupSteps} steps)");
         _clock = new TickClock();
         IReadOnlyTerrain terrain = _world.Terrain;
-        var palette = new LayerPalette(content);
+        _palette = new LayerPalette(content);
 
         AddChild(new WorldEnvironment
         {
@@ -68,31 +74,29 @@ public partial class Main : Node3D
         float cellM = terrain.CellSizeCm / 100f;
         float extentX = (terrain.Width - 1) * cellM;
         float extentZ = (terrain.Depth - 1) * cellM;
-        var camera = new OrbitCamera();
-        AddChild(camera);
-        camera.Setup(new Vector3(extentX / 2, 10f, extentZ / 2), new Vector3(0, 10f, 0), new Vector3(extentX, 10f, extentZ));
-        camera.MakeCurrent();
+        _camera = new OrbitCamera();
+        AddChild(_camera);
+        _camera.Setup(new Vector3(extentX / 2, 10f, extentZ / 2), new Vector3(0, 10f, 0), new Vector3(extentX, 10f, extentZ));
+        _camera.MakeCurrent();
 
-        _terrainView = new TerrainView();
-        AddChild(_terrainView);
-        _terrainView.Setup(terrain, palette, camera);
-        _terrainView.DigRequested += cell => _world.Sim.Enqueue(
-            new DigCommand(cell.X, cell.Y, DebugDigRadiusCells, DebugDigDepthCm, _world.DebugDigger));
-
-        _waterView = new WaterView();
-        AddChild(_waterView);
-        _waterView.Setup(terrain, _world.Water);
+        BuildWorldViews();
 
         _hud = new GameHud();
         AddChild(_hud);
-        _hud.Setup(terrain, _world.Water, palette, DebugDigRadiusCells, DebugDigDepthCm);
+        _hud.Setup(terrain, _world.Water, _palette, DebugDigRadiusCells, DebugDigDepthCm);
         // Speed belongs to the clock, not the sim: it changes when ticks happen, never what they do.
         _hud.SpeedRequested += speed => _clock.Speed = speed;
 
         _ready = true;
-        if (OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).Contains(BenchmarkFlag))
+        string[] args = OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToArray();
+        if (args.Contains(BenchmarkFlag))
         {
             StartBenchmark();
+        }
+        else if (args.Contains(SaveLoadCheckFlag))
+        {
+            _saveLoadCheck = true;
+            _clock.Speed = 0; // the check steps the sim itself
         }
     }
 
@@ -115,6 +119,11 @@ public partial class Main : Node3D
         if (_benchmark)
         {
             AdvanceBenchmark(delta);
+        }
+
+        if (_saveLoadCheck)
+        {
+            AdvanceSaveLoadCheck();
         }
 
         Simulation sim = _world.Sim;
@@ -164,6 +173,115 @@ public partial class Main : Node3D
         }
     }
 
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (!_ready || @event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return;
+        }
+
+        switch (key.Keycode)
+        {
+            case Key.F6:
+                QuickSave();
+                break;
+            case Key.F9:
+                QuickLoad();
+                break;
+            default:
+                return;
+        }
+
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>Terrain and water views for the current world. Rebuilt from scratch after a load.</summary>
+    private void BuildWorldViews()
+    {
+        _terrainView = new TerrainView();
+        AddChild(_terrainView);
+        _terrainView.Setup(_world.Terrain, _palette, _camera);
+        _terrainView.DigRequested += cell => _world.Sim.Enqueue(
+            new DigCommand(cell.X, cell.Y, DebugDigRadiusCells, DebugDigDepthCm, _world.DebugDigger));
+
+        _waterView = new WaterView();
+        AddChild(_waterView);
+        _waterView.Setup(_world.Terrain, _world.Water);
+    }
+
+    // Input runs between frames, never inside a tick, so the sim is always between ticks here (ARC-07).
+    private void QuickSave()
+    {
+        string path = Path.Combine(SaveDirectory(), QuickSaveFile);
+        string temp = path + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(SaveDirectory());
+            var clock = Stopwatch.StartNew();
+            using (var file = File.Create(temp))
+            {
+                _world.Save(file);
+            }
+
+            // Write then rename, so a crash mid-save can't leave a half-written quick save.
+            File.Move(temp, path, overwrite: true);
+            GD.Print($"Quick save: tick {_world.Sim.Tick}, {new FileInfo(path).Length / 1024} KB, {clock.ElapsedMilliseconds} ms -> {path}");
+            _hud.ShowMessage($"Quick saved (tick {_world.Sim.Tick})");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GD.PushError($"Quick save failed: {e.Message}");
+            _hud.ShowMessage($"Quick save failed: {e.Message}", error: true);
+        }
+    }
+
+    private void QuickLoad()
+    {
+        string path = Path.Combine(SaveDirectory(), QuickSaveFile);
+        if (!File.Exists(path))
+        {
+            _hud.ShowMessage("No quick save yet: press F6 to make one.", error: true);
+            return;
+        }
+
+        MineWorld loaded;
+        try
+        {
+            // Read it all first: the running world is only replaced once the whole save has loaded.
+            using var stream = new MemoryStream(File.ReadAllBytes(path));
+            loaded = MineWorld.Load(stream, _content);
+        }
+        catch (SaveLoadException e)
+        {
+            GD.PushError($"Quick load failed: {e.Message}");
+            _hud.ShowMessage($"Quick load failed: {e.Message}", error: true);
+            return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GD.PushError($"Quick load failed: {e.Message}");
+            _hud.ShowMessage($"Quick load failed: {e.Message}", error: true);
+            return;
+        }
+
+        _terrainView.QueueFree();
+        _waterView.QueueFree();
+        _world = loaded;
+        BuildWorldViews();
+        _hud.Bind(_world.Terrain, _world.Water);
+        GD.Print($"Quick load: tick {_world.Sim.Tick} in {_world.LoadTime.TotalMilliseconds:F0} ms, state {_world.Sim.StateHash():X16}");
+        _hud.ShowMessage($"Quick loaded (tick {_world.Sim.Tick})");
+    }
+
+    /// <summary>
+    /// game/saves/ when running from the editor or the repo (gitignored); user://saves in exported builds,
+    /// where res:// is read-only.
+    /// </summary>
+    private static string SaveDirectory() =>
+        OS.HasFeature("editor")
+            ? Path.Combine(ProjectSettings.GlobalizePath("res://"), "saves")
+            : ProjectSettings.GlobalizePath("user://saves");
+
     /// <summary>
     /// The repo's data/ folder, next to game/. Exported builds will need data/ shipped beside the executable;
     /// that belongs to the build pipeline (DEV-05).
@@ -199,6 +317,54 @@ public partial class Main : Node3D
     private double _benchmarkTime;
     private long _lastFrameStart;
     private string _idleReport = "";
+
+    // --save-load-check: the milestone 2 exit test through the game's own F6/F9 path (file, world swap,
+    // view rebuild). Frame 10: dig, quick save, run 100 ticks. Frame 20: quick load, run the same 100
+    // ticks, compare every hash. Frame 40: quit (the frames between let the rebuilt views render).
+    private const int CheckTicks = 100;
+    private bool _saveLoadCheck;
+    private int _checkFrame;
+    private ulong[] _checkHashes = Array.Empty<ulong>();
+
+    private void AdvanceSaveLoadCheck()
+    {
+        _checkFrame++;
+        if (_checkFrame == 10)
+        {
+            _world.Sim.Enqueue(new DigCommand(30, _world.Terrain.CreekCenterZ(30) + 3, 2, 120, _world.DebugDigger));
+            StepForCheck(5);
+            _world.Sim.Enqueue(new DigCommand(60, 20, 1, 80, _world.DebugDigger)); // pending at save time
+            QuickSave();
+            _checkHashes = StepForCheck(CheckTicks);
+        }
+        else if (_checkFrame == 20)
+        {
+            QuickLoad();
+            ulong[] again = StepForCheck(CheckTicks);
+            int diverged = Enumerable.Range(0, CheckTicks).FirstOrDefault(i => again[i] != _checkHashes[i], -1);
+            GD.Print(diverged < 0
+                ? $"SAVE-LOAD CHECK PASSED: {CheckTicks} ticks after quick load match the run after quick save, every tick."
+                : $"SAVE-LOAD CHECK FAILED: first difference at tick offset {diverged}.");
+        }
+        else if (_checkFrame == 40)
+        {
+            GetTree().Quit();
+        }
+    }
+
+    private ulong[] StepForCheck(int ticks)
+    {
+        var hashes = new ulong[ticks];
+        for (int i = 0; i < ticks; i++)
+        {
+            _world.Sim.Step();
+            _terrainView.OnTick(_world.Terrain.ChangedCells);
+            _waterView.OnTick(_world.Terrain.ChangedCells);
+            hashes[i] = _world.Sim.StateHash();
+        }
+
+        return hashes;
+    }
 
     private void StartBenchmark()
     {

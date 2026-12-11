@@ -11,7 +11,7 @@ public sealed class SimRandom
     private const ulong Multiplier = 6364136223846793005UL;
 
     private ulong _state;
-    private readonly ulong _increment;
+    private ulong _increment;
 
     /// <summary>Seeds exactly like the reference pcg32_srandom_r(initState, initSequence).</summary>
     public SimRandom(ulong initState, ulong initSequence)
@@ -38,6 +38,18 @@ public sealed class SimRandom
     public RandomState State => new(_state, _increment);
 
     public static SimRandom FromState(RandomState state) => new(state);
+
+    /// <summary>Puts this instance into a saved state, so systems holding a reference to it keep working after a load.</summary>
+    internal void Restore(RandomState state)
+    {
+        if ((state.Increment & 1UL) == 0)
+        {
+            throw SaveReader.Corrupt("random stream with an even PCG increment");
+        }
+
+        _state = state.State;
+        _increment = state.Increment;
+    }
 
     public uint NextUInt()
     {

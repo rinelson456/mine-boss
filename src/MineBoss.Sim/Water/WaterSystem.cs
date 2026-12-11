@@ -21,7 +21,7 @@ public sealed class WaterSystem : ISimSystem, IReadOnlyWater
     private readonly int[] _depthMm;
     private readonly int[] _flowMm; // [cell * Pipes + pipe], always >= 0
     private readonly int[] _headMm; // scratch: ground + water surface for this step
-    private readonly int[] _sourceCells;
+    private int[] _sourceCells;
     private long _addedMm;
     private long _drainedMm;
 
@@ -41,13 +41,7 @@ public sealed class WaterSystem : ISimSystem, IReadOnlyWater
         _headMm = new int[cells];
         _groundMm = new int[cells];
         _sourceCells = sourceCells.ToArray();
-        for (int z = 0; z < _depth; z++)
-        {
-            for (int x = 0; x < _width; x++)
-            {
-                _groundMm[z * _width + x] = terrain.SurfaceHeightCm(x, z) * 10;
-            }
-        }
+        RefreshAllGround();
     }
 
     public string Name => "Water";
@@ -214,5 +208,53 @@ public sealed class WaterSystem : ISimSystem, IReadOnlyWater
         hasher.AddAll(_flowMm);
         hasher.Add(_addedMm);
         hasher.Add(_drainedMm);
+    }
+
+    public void WriteState(SaveWriter writer)
+    {
+        writer.Write(_depthMm);
+        writer.Write(_flowMm);
+        writer.Write(_addedMm);
+        writer.Write(_drainedMm);
+        writer.Write(_sourceCells);
+    }
+
+    /// <summary>Loads depths and flows, then rebuilds the ground cache from the terrain, which loads first.</summary>
+    public void ReadState(SaveReader reader)
+    {
+        reader.ReadInto(_depthMm, "water depths");
+        reader.ReadInto(_flowMm, "pipe flows");
+        _addedMm = reader.ReadLong();
+        _drainedMm = reader.ReadLong();
+        int[] sources = reader.ReadIntArray();
+        foreach (int cell in sources)
+        {
+            if (cell < 0 || cell >= _depthMm.Length)
+            {
+                throw SaveReader.Corrupt($"water source cell {cell} is off the map");
+            }
+        }
+
+        foreach (int value in _depthMm)
+        {
+            if (value < 0)
+            {
+                throw SaveReader.Corrupt("negative water depth");
+            }
+        }
+
+        _sourceCells = sources;
+        RefreshAllGround();
+    }
+
+    private void RefreshAllGround()
+    {
+        for (int z = 0; z < _depth; z++)
+        {
+            for (int x = 0; x < _width; x++)
+            {
+                _groundMm[z * _width + x] = _terrain.SurfaceHeightCm(x, z) * 10;
+            }
+        }
     }
 }

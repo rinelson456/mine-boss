@@ -109,6 +109,42 @@ public sealed class ComponentStore<T> : IComponentStore where T : struct, ICompo
         }
     }
 
+    void IComponentStore.WriteState(SaveWriter writer)
+    {
+        writer.Write(Name);
+        writer.Write(_count);
+        for (int i = 0; i < _count; i++)
+        {
+            writer.Write(_ids[i]);
+            _values[i].Write(writer);
+        }
+    }
+
+    void IComponentStore.ReadState(SaveReader reader, Func<int, bool> isAlive)
+    {
+        int count = reader.ReadCount(4);
+        var ids = new int[Math.Max(16, count)];
+        var values = new T[ids.Length];
+        for (int i = 0; i < count; i++)
+        {
+            int id = reader.ReadInt();
+            if ((i > 0 && id <= ids[i - 1]) || !isAlive(id))
+            {
+                throw SaveReader.Corrupt($"{Name} component on entity {id} is out of order or on a dead entity");
+            }
+
+            ids[i] = id;
+            T value = default;
+            value.Read(reader);
+            values[i] = value;
+        }
+
+        _ids = ids;
+        _values = values;
+        _count = count;
+        Version++;
+    }
+
     private int IndexOf(EntityId entity) => Array.BinarySearch(_ids, 0, _count, entity.Value);
 
     public struct Enumerator

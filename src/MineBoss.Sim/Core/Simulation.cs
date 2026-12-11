@@ -27,9 +27,15 @@ public sealed class Simulation
 
     public int PendingCommandCount => _queue.PendingCount;
 
+    /// <summary>True while a tick runs. Saves are refused then: a half-run tick has no consistent state.</summary>
+    public bool IsStepping => _stepping;
+
+    internal CommandQueue Queue => _queue;
+
     /// <summary>
-    /// Every command applied so far, in order. Grows for the whole session; replays (DEV-04) and
-    /// saves (ARC-07) will decide what to keep.
+    /// Every command applied so far, in order. Grows for the whole session. Not saved: it isn't part of the
+    /// state hash and past commands don't affect future ticks, so a loaded game starts with an empty log.
+    /// Replays (DEV-04) will decide what to keep.
     /// </summary>
     public IReadOnlyList<CommandRecord> CommandLog => _log;
 

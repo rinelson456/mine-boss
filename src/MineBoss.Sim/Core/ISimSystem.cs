@@ -13,4 +13,16 @@ public interface ISimSystem
 
     /// <summary>Adds every piece of this system's state to the hash, in a fixed order.</summary>
     void AppendHash(StateHasher hasher);
+
+    /// <summary>
+    /// Writes everything <see cref="AppendHash"/> covers (ARC-07). Derived values and scratch can be left out
+    /// if <see cref="ReadState"/> rebuilds them. Bump the save-format version when this changes.
+    /// </summary>
+    void WriteState(SaveWriter writer);
+
+    /// <summary>
+    /// Replaces this system's state with what <see cref="WriteState"/> wrote. Runs in system order, after
+    /// entities and the systems before this one have loaded.
+    /// </summary>
+    void ReadState(SaveReader reader);
 }

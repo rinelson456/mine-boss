@@ -38,6 +38,14 @@ public sealed class GoldFindSystem : ISimSystem
     {
     }
 
+    public void WriteState(SaveWriter writer)
+    {
+    }
+
+    public void ReadState(SaveReader reader)
+    {
+    }
+
     public static long TotalGrains(SimWorld world)
     {
         long total = 0;

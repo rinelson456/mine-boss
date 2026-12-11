@@ -62,6 +62,18 @@ public sealed class StateHasher
         Value = value;
     }
 
+    /// <summary>Hashes raw bytes with no length prefix, byte by byte (FNV-1a proper). Used for save checksums.</summary>
+    public void AddBytes(ReadOnlySpan<byte> bytes)
+    {
+        ulong value = Value;
+        foreach (byte b in bytes)
+        {
+            value = unchecked((value ^ b) * Prime);
+        }
+
+        Value = value;
+    }
+
     /// <summary>Hashes UTF-16 code units with a length prefix, so "ab"+"c" and "a"+"bc" differ.</summary>
     public void Add(string value)
     {

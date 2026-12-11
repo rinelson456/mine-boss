@@ -61,6 +61,19 @@ public sealed record DigCommand(int X, int Z, int RadiusCells, int DepthCm, Enti
         return ordered > 0 ? CommandResult.Ok : CommandResult.Rejected("Nothing to dig: every cell is at bedrock.");
     }
 
+    /// <summary>Save codec (ARC-07): pending dig commands survive a save made before the next tick.</summary>
+    public static void Write(DigCommand command, SaveWriter writer)
+    {
+        writer.Write(command.X);
+        writer.Write(command.Z);
+        writer.Write(command.RadiusCells);
+        writer.Write(command.DepthCm);
+        writer.Write(command.Source.Value);
+    }
+
+    public static DigCommand Read(SaveReader reader) =>
+        new(reader.ReadInt(), reader.ReadInt(), reader.ReadInt(), reader.ReadInt(), new EntityId(reader.ReadInt()));
+
     // Linear scan: open orders are few. Revisit with a cell index if designations grow large.
     private bool TryDeepenExisting(ComponentStore<DigOrder> orders, int x, int z)
     {
